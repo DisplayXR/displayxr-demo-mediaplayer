@@ -271,22 +271,13 @@ set(MP_IMGUI_SOURCES
 # `#if MEDIAPLAYER_PRO` hooks in App.cpp — never fork a trunk file for Pro.
 # ---------------------------------------------------------------------------
 # DisplayXR Camera files (DisplayXR stereo media format v1): the format's reference reader,
-# vendored unmodified (third_party/dxrmedia/VENDORED.md), plus the player's thin layer over
-# it (src/media/DxrStereo.*). MpoLoader reads a camera still's suggested convergence
-# through it, so every target that compiles MpoLoader.cpp links mp_dxr. The vendored
-# fileio.cpp is POSIX; Windows compiles the player's shim in its place.
-add_library(mp_dxr STATIC
-    src/media/DxrStereo.cpp
-    third_party/dxrmedia/src/exif.cpp
-    third_party/dxrmedia/src/json.cpp
-    third_party/dxrmedia/src/stills.cpp
-    third_party/dxrmedia/src/tiff.cpp
-    third_party/dxrmedia/src/video.cpp
-    third_party/dxrmedia/src/xmp.cpp
-    $<IF:$<PLATFORM_ID:Windows>,src/media/DxrmediaFileioWin.cpp,third_party/dxrmedia/src/fileio.cpp>)
-target_include_directories(mp_dxr
-    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/dxrmedia/include ${CMAKE_CURRENT_SOURCE_DIR}/src/media
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/dxrmedia/src)
+# the public displayxr-media library pinned in cmake/dxrmedia.cmake, plus the player's thin
+# layer over it (src/media/DxrStereo.*). MpoLoader reads a camera still's suggested
+# convergence through it, so every target that compiles MpoLoader.cpp links mp_dxr.
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/dxrmedia.cmake)
+add_library(mp_dxr STATIC src/media/DxrStereo.cpp)
+target_include_directories(mp_dxr PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/media)
+target_link_libraries(mp_dxr PUBLIC dxrmedia)
 set_target_properties(mp_dxr PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 option(MP_LINUX_PORTABLE "Linux: RUNPATH=\$ORIGIN + stage bundled libs next to the binary (for the .deb)" OFF)
@@ -1229,7 +1220,7 @@ if(MP_BUILD_TESTS)
     add_test(NAME mpo_parse COMMAND mpo_parse_test)
 
     # DisplayXR Camera files (src/media/DxrStereo.h): stills and clips made by the format's
-    # reference writer (third_party/dxrmedia), read back through MpoLoader / DxrStereo, and
+    # reference writer (displayxr-media), read back through MpoLoader / DxrStereo, and
     # the clip's per-frame track through FFmpeg when it is linked.
     add_executable(dxr_stereo_test
         tests/dxr_stereo_test.cpp
@@ -1242,7 +1233,7 @@ if(MP_BUILD_TESTS)
     target_include_directories(dxr_stereo_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/dxrmedia/testing)
+        ${dxrmedia_SOURCE_DIR}/tests)  # mp4_builder.h, the library's test helper
     target_link_libraries(dxr_stereo_test PRIVATE mp_dxr)
     if(TARGET PkgConfig::FFMPEG)
         target_link_libraries(dxr_stereo_test PRIVATE PkgConfig::FFMPEG)

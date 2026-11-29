@@ -3,7 +3,7 @@
 // DisplayXR Camera files in the player (src/media/DxrStereo.h): the metadata the player
 // reads and the one sign conversion it makes.
 //
-// The test files are made by the format's own reference WRITER (third_party/dxrmedia:
+// The test files are made by the format's own reference WRITER (displayxr-media:
 // write_still, write_sbs_still, mp4_finalize, encode_frame_meta), from JPEGs encoded here
 // with stb_image_write, exactly as the camera assembles its files. No fixtures.
 
