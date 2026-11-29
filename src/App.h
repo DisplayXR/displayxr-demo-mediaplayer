@@ -25,6 +25,10 @@
 #if defined(_WIN32)
 #include "browser/CloudFetch.h"
 #endif
+#include "media/DeoVr.h"
+#include "media/DeoVrFetch.h"
+#include <memory>
+#include <unordered_map>
 #if MEDIAPLAYER_PRO
 #include "pro/PerfSwitches.h"
 #include "pro/ProController.h"
@@ -118,6 +122,12 @@ private:
     // A cloud-only file is downloaded in the background before it opens (#252): the
     // download's end, and its progress panel (Cancel).
     void PollCloudFetch();
+    // DeoVR libraries (media/DeoVr): `deovr://` links, a site's `deovr` file, `.json` URLs.
+    // The JSON is fetched off the render thread; PollDeoVr opens what it lists, with the
+    // projection / packing / fisheye FOV it states (deovrHints_, read by ResolveVr).
+    void StartDeoVr(const std::string& source);
+    void PollDeoVr();
+    const deovr::Item* DeoVrHint(const std::string& key) const;
     void BuildCloudFetchPanel();
     bool CloudFetchBusy() const {
 #if defined(_WIN32)
@@ -254,7 +264,9 @@ private:
     // are mutually exclusive by construction. LoadUrl classifies (media/StreamUrl.h),
     // refuses SRT & co. with a toast, and connects asynchronously; PollStream turns
     // state edges into toasts / log lines.
-    bool LoadUrl(const std::string& url);
+    // `keepList`: walking a DeoVR library keeps it as the arrow-key list (a plain stream
+    // has no folder behind it and clears the list).
+    bool LoadUrl(const std::string& url, bool keepList = false);
     void StopStream(bool showIdleIfEmpty);
     void PollStream();
     void OpenUrlPrompt();                 // Ctrl+U / the combo row: the URL popup
@@ -366,13 +378,17 @@ private:
     // mono). Detected per file: container spherical metadata, then file-name hints; `P`
     // and MCP set_layout {projection} pin it; MEDIAPLAYER_VR seeds a pin for headless runs.
     vr::Projection vrAuto_ = vr::Projection::None;  // detected for the current media
-    const char* vrSignal_ = "";                     // "metadata" / "filename" / "manual" / ""
+    const char* vrSignal_ = "";                     // "deovr" / "metadata" / "filename" / "manual" / ""
     bool vrPinned_ = false;
     vr::Projection vrPinnedValue_ = vr::Projection::None;
     bool vrForced_ = false;                          // MEDIAPLAYER_VR
     vr::Projection vrForcedValue_ = vr::Projection::None;
     vr::Projection vrProj_ = vr::Projection::None;   // effective
-    float vrFisheyeFovDeg_ = 180.0f;                 // dual-fisheye lens FOV (set_layout)
+    float vrFisheyeFovDeg_ = 180.0f;                 // dual-fisheye lens FOV in use (this file)
+    float vrFisheyeFovBase_ = 180.0f;                // ... when the file states none (env / UI / set_layout)
+    std::shared_ptr<deovr::FetchJob> deovrJob_;      // the DeoVR library being read, if any
+    std::unordered_map<std::string, deovr::Item> deovrHints_;  // media URL / path -> what its library says
+    int deovrDepth_ = 0;                             // short-entry hops in a row (a loop guard)
     int vrCubePadPx_ = 0;                            // cubemap face padding (container metadata)
     vr::ViewState vrView_;                           // yaw / pitch / fov the user steers
     vr::Limits vrLimits_;

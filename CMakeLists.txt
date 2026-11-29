@@ -313,6 +313,8 @@ function(mp_add_player tgt is_pro)
         src/media/ImageSequence.cpp  # EXR / DPX / TIFF frames as one clip (Pro formats only)
         src/media/AutoConvergence.cpp  # live auto-convergence (#92): disparity.js port
         src/media/StreamUrl.cpp      # stream-URL classifier (#93)
+        src/media/DeoVr.cpp          # DeoVR libraries / deovr:// links
+        src/media/DeoVrFetch.cpp     # ... read off the render thread
         src/media/VrView.cpp         # VR180 / VR360 viewer (#155): rectified window geometry, pure
         src/media/LiftClient.cpp     # "Convert to 3D": XR_DXR_lift VIEWS_MONO stream (CPU in / out)
         src/media/InputProviderClient.cpp  # XR_DXR_input_providers: the Input popup
@@ -789,6 +791,12 @@ if(MP_BUILD_TESTS)
         src/media/StreamUrl.cpp)
     target_include_directories(stream_url_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME stream_url COMMAND stream_url_test)
+
+    # DeoVR libraries (deovr.com/doc): deovr:// links, screenType / stereoMode, encoding pick. Pure.
+    add_executable(deovr_test tests/deovr_test.cpp src/media/DeoVr.cpp)
+    target_include_directories(deovr_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(deovr_test PRIVATE nlohmann_json::nlohmann_json)
+    add_test(NAME deovr COMMAND deovr_test)
 
     # Desktop Recent menu (#252 phase 0): order, dedupe, capacity, file round trip. Pure.
     add_executable(recent_list_test tests/recent_list_test.cpp src/media/RecentList.cpp)

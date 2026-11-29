@@ -620,6 +620,9 @@ bool App::Initialize(const char* mediaPath) {
             openIntent_ = OpenIntent::Other;
         }
 #endif
+        else if (deovr::IsDeoVrSource(mediaPath)) {
+            StartDeoVr(mediaPath);  // a DeoVR library file: read it, then open what it lists
+        }
         else if (LoadMedia(mediaPath)) {
             NoteRecent(mediaPath);
         }
@@ -1076,6 +1079,7 @@ void App::RenderOneFrame() {
     // Advance UI fades + the slideshow machine (may swap media at a fade's mid-black).
     TickUi();
     PollCloudFetch();  // a cloud download finished: open the file (#252)
+    PollDeoVr();       // a DeoVR library arrived: open what it lists
 
     // Mode chip at start-up: name the mode the session came up in, once. Skipped when a
     // request is about to change it anyway (MEDIAPLAYER_START_MODE, Pro's auto-3D) - the
@@ -1961,7 +1965,7 @@ void App::BuildTransportUI() {
     actions.ToggleFullscreen = [this] { window_.ToggleFullscreen(); };
     actions.SelectProjection = [this](int row) { SelectProjectionRow(row); };
     actions.SetFisheyeFov = [this](float deg) {
-        vrFisheyeFovDeg_ = std::min(250.0f, std::max(90.0f, deg));  // MCP set_layout's range
+        vrFisheyeFovDeg_ = vrFisheyeFovBase_ = std::min(250.0f, std::max(90.0f, deg));  // MCP set_layout's range
         ++vrViewGen_;
     };
 #if MEDIAPLAYER_PRO
@@ -2325,7 +2329,8 @@ void App::ReadStereoEnv() {
     }
     if (const char* v = std::getenv("MEDIAPLAYER_VR_PAN_MAX")) vrLimits_.panMaxDeg = (float)std::atof(v);
     if (const char* v = std::getenv("MEDIAPLAYER_VR_PITCH_MAX")) vrLimits_.pitchMaxDeg = (float)std::atof(v);
-    if (const char* v = std::getenv("MEDIAPLAYER_VR_FISHEYE_FOV")) vrFisheyeFovDeg_ = (float)std::atof(v);
+    if (const char* v = std::getenv("MEDIAPLAYER_VR_FISHEYE_FOV"))
+        vrFisheyeFovDeg_ = vrFisheyeFovBase_ = (float)std::atof(v);
 }
 
 bool App::LoadMedia(const std::string& path) {
@@ -2753,6 +2758,17 @@ void App::CycleLayoutOverride() {
 }
 
 void App::ReloadMedia(const std::string& path) {
+    if (deovr::IsDeoVrSource(path)) {  // a library or a video's JSON, not media
+        StartDeoVr(path);
+        return;
+    }
+    // A network URL here comes from a DeoVR library. An http(s) file (a DeoVR encoding) opens
+    // like a local file below - FFmpeg reads it with range requests, so it seeks and has audio
+    // and a duration. Manifests (HLS / DASH) and push protocols take the stream path.
+    if (stream::IsNetworkUrl(path) && !deovr::IsHttpFile(path)) {
+        LoadUrl(path, /*keepList=*/playlistFixed_);
+        return;
+    }
 #if defined(_WIN32)
     // A cloud-only file (#252): opening it would wait for the whole download on this, the
     // render thread. Download it in the background first; PollCloudFetch opens it.
@@ -3029,7 +3045,11 @@ void App::SettleLiveLayout(const FrameRing::Frame& f, const char* tag) {
 
 // --- Stream URL (#93) ------------------------------------------------------------------
 
-bool App::LoadUrl(const std::string& url) {
+bool App::LoadUrl(const std::string& url, bool keepList) {
+    if (deovr::IsDeoVrSource(url)) {  // deovr:// (an unknown scheme to the classifier) or a .json URL
+        StartDeoVr(url);
+        return true;
+    }
     const stream::UrlVerdict v = stream::ClassifyUrl(url);
     const std::string shown = stream::RedactUrl(url);
     if (v.cls == stream::UrlClass::Unsupported) {
@@ -3072,12 +3092,15 @@ bool App::LoadUrl(const std::string& url) {
     isVideo_ = false;
     hasMedia_ = true;
     // No folder behind a stream: arrows and the slideshow have nothing to step through.
+    // A DeoVR library is the exception: its entries stay the list.
     currentMediaPath_.clear();
-    folderFiles_.clear();
-    folderIndex_ = 0;
-    playlistFixed_ = false;
+    if (!keepList) {
+        folderFiles_.clear();
+        folderIndex_ = 0;
+        playlistFixed_ = false;
+        if (uiState_.slideshowActive) SetSlideshow(false);
+    }
     fromBrowserList_ = false;
-    if (uiState_.slideshowActive) SetSlideshow(false);
     uiState_.scrubValue = 0.0f;
     uiState_.scrubActive = false;
     uiState_.scrubTarget = -1.0f;
@@ -3304,18 +3327,34 @@ void App::ResolveVr(const std::string& path, int sphKind, float sphCoverage, int
     vrPinnedValue_ = vrForcedValue_;
     const float aspect = (frameW > 0 && frameH > 0) ? (float)frameW / (float)frameH : 0.0f;
     int packingHint = -1;
-    if (sphKind >= 0) {
+    vrFisheyeFovDeg_ = vrFisheyeFovBase_;  // a lens stated by the previous file does not carry over
+    // A stream has no path; its URL names it (a DeoVR library's video is usually a URL).
+    const std::string key = !path.empty() ? path : (isStream_ ? streamUrl_ : std::string());
+    bool deovrPacking = false;
+    if (const deovr::Item* h = DeoVrHint(key); h && h->projectionStated) {
+        // The library says so: the site's own word for its video (deovr.com/doc).
+        vrAuto_ = h->projection;
+        vrSignal_ = "deovr";
+        packingHint = h->packing;
+        deovrPacking = h->packing >= 0;
+        if (h->fisheyeFovDeg > 0.0f) vrFisheyeFovDeg_ = h->fisheyeFovDeg;
+    }
+    if (vrAuto_ == vr::Projection::None && !*vrSignal_ && sphKind >= 0) {
         vrAuto_ = vr::FromSpherical(sphKind, sphCoverage);
         if (vrAuto_ != vr::Projection::None) vrSignal_ = "metadata";
     }
-    if (vrAuto_ == vr::Projection::None && !path.empty()) {
+    if (vrAuto_ == vr::Projection::None && !*vrSignal_ && !key.empty()) {
         vr::Projection fp = vr::Projection::None;
         int hint = -1;
+        float lensFov = 0.0f;
+        // A URL's query / fragment is not part of its name.
+        const std::string name = stream::IsNetworkUrl(key) ? key.substr(0, key.find_first_of("?#")) : key;
         // A name is a hint, not a fact: honoured only on a frame shaped like that projection.
-        if (vr::ProjectionFromFilename(path, fp, hint) && vr::AspectPlausible(fp, aspect)) {
+        if (vr::ProjectionFromFilename(name, fp, hint, &lensFov) && vr::AspectPlausible(fp, aspect)) {
             vrAuto_ = fp;
             vrSignal_ = "filename";
             packingHint = hint;
+            if (lensFov > 0.0f) vrFisheyeFovDeg_ = lensFov;  // DeoVR's lens tokens (_mkx200 ...)
         }
     }
     vrProj_ = vrPinned_ ? vrPinnedValue_ : vrAuto_;
@@ -3324,8 +3363,11 @@ void App::ResolveVr(const std::string& path, int sphKind, float sphCoverage, int
     // The packing: a strong layer (the user, container stereo metadata, an explicit name)
     // keeps its word; otherwise the projection's known eye aspect decides (a 2:1 frame is
     // SBS for VR180 but MONO for VR360).
-    const bool strong = layoutSignal_ == StereoSignal::Manual || layoutSignal_ == StereoSignal::Metadata ||
-                        layoutSignal_ == StereoSignal::Filename;
+    // A DeoVR library's stereoMode outranks everything but the user.
+    const bool strong = deovrPacking ? layoutSignal_ == StereoSignal::Manual
+                                     : (layoutSignal_ == StereoSignal::Manual ||
+                                        layoutSignal_ == StereoSignal::Metadata ||
+                                        layoutSignal_ == StereoSignal::Filename);
     if (!strong) {
         StereoLayout l = packingHint == 1   ? StereoLayout::SbsFull
                          : packingHint == 2 ? StereoLayout::TbFull
@@ -3337,8 +3379,11 @@ void App::ResolveVr(const std::string& path, int sphKind, float sphCoverage, int
         if (layoutSignal_ != StereoSignal::Manual) autoInfo_.layout = l;  // L -> auto lands here
         contentAspect_ = PerEyeAspect(layout_, mediaW_, mediaH_);
     }
-    LOG_INFO("VR: %s %s (%s), default FOV %.1f deg", vr::ProjectionName(vrProj_), MediaSource::LayoutName(layout_),
-             vrSignal_, VrDefaultFovDeg());
+    LOG_INFO("VR: %s %s (%s), default FOV %.1f deg%s", vr::ProjectionName(vrProj_), MediaSource::LayoutName(layout_),
+             vrSignal_, VrDefaultFovDeg(),
+             vrProj_ == vr::Projection::Fisheye
+                 ? (" lens " + std::to_string((int)(vrFisheyeFovDeg_ + 0.5f)) + " deg").c_str()
+                 : "");
     VrViewerCameOn(std::string(vr::ProjectionName(vrProj_)) + " viewer");
 }
 
@@ -3775,6 +3820,10 @@ void App::HandleDroppedPaths(std::vector<std::string> paths) {
     namespace fs = std::filesystem;
 
     const size_t dropped = paths.size();
+    if (dropped == 1 && deovr::IsDeoVrSource(paths[0])) {  // one DeoVR library: it is its own playlist
+        StartDeoVr(paths[0]);
+        return;
+    }
     // A dropped FOLDER means the same thing as a folder on the command line, so it is
     // expanded the same way (non-recursive, sorted, supported files only) — see the argv
     // branch in Init(). Without this a folder fails the extension test in IsSupported()
@@ -4900,7 +4949,8 @@ std::string App::DispatchAgentTool(const std::string& tool, const std::string& a
         const bool hasLayout = args.contains("layout") && args["layout"].is_string();
         const bool hasProj = args.contains("projection") && args["projection"].is_string();
         if (args.contains("fisheye_fov_deg") && args["fisheye_fov_deg"].is_number()) {
-            vrFisheyeFovDeg_ = std::min(250.0f, std::max(90.0f, args["fisheye_fov_deg"].get<float>()));
+            vrFisheyeFovDeg_ = vrFisheyeFovBase_ =
+                std::min(250.0f, std::max(90.0f, args["fisheye_fov_deg"].get<float>()));
             ++vrViewGen_;
         }
         if (hasProj) {
@@ -5259,11 +5309,12 @@ void App::ShowNativeOpenDialog() {
     static const SDL_DialogFileFilter kFilters[] = {
         // Keep in sync with MediaSource::IsSupported — SDL wants its own filter string.
         {"Stereo media", "mp4;mkv;mov;m4v;webm;3gp;jpg;jpeg;png;gif;bmp;lif;mpo;heic;heif;hif"},
+        {"DeoVR library", "json"},  // media/DeoVr: ReloadMedia reads it and opens what it lists
         {"All files", "*"},
     };
     nativeDialogUp_ = true;  // Esc must not quit before the dialog window is up (#276)
     SDL_ShowOpenFileDialog((SDL_DialogFileCallback)&App::NativeFileCallback, this,
-                           window_.SdlWindow(), kFilters, 2, nullptr, false);
+                           window_.SdlWindow(), kFilters, 3, nullptr, false);
 }
 
 void App::NativeFileCallback(void* userdata, const char* const* filelist, int /*filter*/) {
@@ -5555,6 +5606,88 @@ void App::PollCloudFetch() {
     if (intent != OpenIntent::Other) NoteRecent(path);
     if (intent == OpenIntent::Browser) browserNav_ = true;
 #endif
+}
+
+// --- DeoVR libraries -------------------------------------------------------------------
+
+void App::StartDeoVr(const std::string& source) {
+    const std::string url = deovr::ToFetchUrl(source);
+    deovrJob_ = deovr::FetchJob::Start(source, url);  // replaces (and so ignores) an older read
+    LOG_INFO("DeoVR: reading '%s'", stream::RedactUrl(url).c_str());
+    ShowToast("Opening DeoVR library");
+}
+
+const deovr::Item* App::DeoVrHint(const std::string& key) const {
+    if (key.empty()) return nullptr;
+    auto it = deovrHints_.find(key);
+    return it == deovrHints_.end() ? nullptr : &it->second;
+}
+
+void App::PollDeoVr() {
+    if (!deovrJob_) return;
+    std::string text, err;
+    if (!deovrJob_->Done(text, err)) return;
+    const std::shared_ptr<deovr::FetchJob> job = std::move(deovrJob_);
+    const std::string shown = stream::RedactUrl(job->Url());
+    if (!err.empty()) {
+        LOG_WARN("DeoVR: '%s': %s", shown.c_str(), err.c_str());
+        ShowToast(err);
+        deovrDepth_ = 0;
+        return;
+    }
+    // The tallest encoding the decoder is expected to take; libraries list 1080p .. 8K.
+    int maxHeight = 4096;
+    if (const char* v = std::getenv("MEDIAPLAYER_DEOVR_MAX_HEIGHT")) maxHeight = std::atoi(v);
+    const deovr::Result r = deovr::Parse(text, job->Url(), maxHeight);
+    if (!r.ok) {
+        LOG_WARN("DeoVR: '%s': %s", shown.c_str(), r.error.c_str());
+        ShowToast(r.error);
+        deovrDepth_ = 0;
+        return;
+    }
+    // Is this read one entry of a library already being walked? Then the walk goes on.
+    const bool inList =
+        playlistFixed_ && std::find(folderFiles_.begin(), folderFiles_.end(), job->Source()) != folderFiles_.end();
+    if (r.items.size() == 1 && r.items[0].url.empty()) {
+        // A short entry: its video's own JSON says where the video is.
+        if (++deovrDepth_ > 3) {
+            LOG_WARN("DeoVR: '%s': too many video_url hops", shown.c_str());
+            ShowToast("The DeoVR library links in a loop");
+            deovrDepth_ = 0;
+            return;
+        }
+        deovrJob_ = deovr::FetchJob::Start(inList ? job->Source() : r.items[0].jsonUrl, r.items[0].jsonUrl);
+        return;
+    }
+    deovrDepth_ = 0;
+    for (const deovr::Item& it : r.items) {
+        if (it.url.empty()) continue;
+        deovrHints_[it.url] = it;
+        LOG_INFO("DeoVR: '%s' -> %s, packing %d, fisheye %.0f deg, %dp%s", it.title.c_str(),
+                 it.projectionStated ? vr::ProjectionName(it.projection) : "(projection not stated)", it.packing,
+                 it.fisheyeFovDeg, it.pickedHeight, it.chapters.empty() ? "" : ", chapters");
+    }
+    auto open = [this](const std::string& u, bool keep) {
+        if (stream::IsNetworkUrl(u) && !deovr::IsHttpFile(u)) LoadUrl(u, keep);  // HLS / DASH
+        else ReloadMedia(u);  // a file, local or http(s)
+    };
+    if (r.items.size() == 1) {
+        const deovr::Item& it = r.items[0];
+        open(it.url, inList);
+        if (!it.title.empty()) ShowToast(it.title);
+        return;
+    }
+    // A library: its entries become the arrow-key list, in the library's order.
+    std::vector<std::string> list;
+    for (const deovr::Item& it : r.items) list.push_back(!it.url.empty() ? it.url : it.jsonUrl);
+    folderFiles_ = list;
+    folderIndex_ = 0;
+    playlistFixed_ = true;
+    LOG_INFO("DeoVR: library '%s', %zu video(s)", r.sceneName.c_str(), list.size());
+    char t[160];
+    std::snprintf(t, sizeof(t), "%s: %zu videos", r.sceneName.empty() ? "DeoVR" : r.sceneName.c_str(), list.size());
+    ReloadMedia(list.front());  // a URL, a file or a short entry's JSON: ReloadMedia routes each
+    ShowToast(t);
 }
 
 void App::BuildCloudFetchPanel() {

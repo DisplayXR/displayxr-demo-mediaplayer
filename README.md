@@ -177,6 +177,31 @@ sphere and seen through a virtual camera window.
   `MEDIAPLAYER_VR=equirect180|equirect360|fisheye|cubemap|eac|flat`, `MEDIAPLAYER_VR_VIEW=yaw,pitch[,fov]`.
 - Desktop only for now; Android touch control is a follow-up.
 
+### DeoVR content
+
+Libraries and files published for the DeoVR players ([deovr.com/doc](https://deovr.com/doc))
+open here in 3D as they are:
+
+- **File-name flags:** DeoVR's tokens are understood besides the ones above: `_180`, `_360`,
+  `_fisheye`, the lens tokens `_fisheye190` / `_rf52` (190°), `_mkx200` (200°), `_mkx220` /
+  `_vrca220` (220°), which also set the fisheye lens FOV, and `LR` / `3DH` / `SBS`,
+  `TB` / `3DV` / `OverUnder`. `_alpha` and `_FB360` are ignored (no passthrough; spatial audio
+  plays as plain audio).
+- **DeoVR JSON:** open a `deovr://https://site/x.json` link, a site's root library
+  (`https://site` asks for `https://site/deovr`, as DeoVR's own browser does), or any `.json`
+  URL or file (the command line, Ctrl+U or a file open). The JSON's `screenType`
+  (`flat`, `dome` = VR180, `sphere` = VR360, `fisheye`, `mkx200`, `rf52`, ...) and
+  `stereoMode` (`sbs`, `tb`, `off`, `cuv`) set the projection, packing and lens FOV, ahead of
+  metadata and the file name (a manual pick still wins). The encoding is the tallest source
+  up to 4096 px (`MEDIAPLAYER_DEOVR_MAX_HEIGHT`). A library's `scenes` become the PageUp /
+  PageDown list; short entries (`video_url`) are fetched when reached.
+- **Playback:** an http(s) file opens like a local file (FFmpeg range requests: seek, audio,
+  duration); `path` HLS / DASH entries use the stream path. The JSON is read off the render
+  thread, but opening a remote file connects on it, as a network-share file does.
+- **Not yet:** Canon RF5.2's custom UV layout (`cuv`) is shown as an equidistant 190° fisheye;
+  `timeStamps` are read but not shown; DeoVR logins (`authorized`) and the remote-control
+  protocol (TCP 23554) are not implemented.
+
 ## Live camera (#90)
 
 A live **stereo camera** can stand in for a file: a side-by-side UVC webcam such as the

@@ -429,6 +429,26 @@ void Detection() {
     CHECK(ProjectionFromFilename("beach_180x180_3dh.mp4", p, pk) && p == Projection::Equirect180 && pk == 1, "_180x180_3dh");
     CHECK(!ProjectionFromFilename("/videos/360/holiday.mp4", p, pk), "a folder name is not a hint");
     CHECK(!ProjectionFromFilename("IMG_0360.jpg", p, pk), "a frame number is not a hint");
+    // DeoVR's file-name flags (deovr.com/doc): lens tokens carry the circle FOV.
+    float fov = -1.f;
+    CHECK(ProjectionFromFilename("Title_SBS_180.mp4", p, pk, &fov) && p == Projection::Equirect180 && pk == 1 &&
+              fov == 0.f, "DeoVR _SBS_180 (no lens FOV)");
+    CHECK(ProjectionFromFilename("My_video_SBS_mkx200.mp4", p, pk, &fov) && p == Projection::Fisheye && pk == 1 &&
+              fov == 200.f, "DeoVR _mkx200 = 200 deg fisheye");
+    CHECK(ProjectionFromFilename("My_video_SBS_mkx200_ALPHA.mp4", p, pk, &fov) && p == Projection::Fisheye &&
+              fov == 200.f, "DeoVR _alpha is ignored");
+    CHECK(ProjectionFromFilename("trip_FISHEYE190_LR.mp4", p, pk, &fov) && p == Projection::Fisheye && fov == 190.f,
+          "DeoVR _fisheye190");
+    CHECK(ProjectionFromFilename("trip_rf52.mp4", p, pk, &fov) && p == Projection::Fisheye && fov == 190.f, "_rf52");
+    CHECK(ProjectionFromFilename("a_vrca220_3dh.mp4", p, pk, &fov) && p == Projection::Fisheye && pk == 1 &&
+              fov == 220.f, "DeoVR _vrca220");
+    CHECK(ProjectionFromFilename("a_mkx220.mp4", p, pk, &fov) && fov == 220.f, "_mkx220");
+    CHECK(ProjectionFromFilename("b_fisheye.mp4", p, pk, &fov) && p == Projection::Fisheye && fov == 0.f,
+          "a bare fisheye states no FOV");
+    CHECK(ProjectionFromFilename("c_360_OverUnder.mp4", p, pk) && p == Projection::Equirect360 && pk == 2,
+          "DeoVR OverUnder = TB");
+    CHECK(ProjectionFromFilename("Title_FB360_SBS_180.mkv", p, pk) && p == Projection::Equirect180 && pk == 1,
+          "_FB360 (spatial audio) is not a 360 picture");
     CHECK(PackingFromAspect(Projection::Equirect180, 2.f) == StereoLayout::SbsFull, "180 2:1 = SBS");
     CHECK(PackingFromAspect(Projection::Equirect180, 1.f) == StereoLayout::Mono, "180 1:1 = mono");
     CHECK(PackingFromAspect(Projection::Equirect360, 1.f) == StereoLayout::TbFull, "360 1:1 = TB");

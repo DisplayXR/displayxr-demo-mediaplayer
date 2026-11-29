@@ -369,8 +369,12 @@ Projection FromSpherical(int kind, float horizCoverageDeg);
 // File-name hints: tokens of the FILE name (not the folder) such as `vr180`, `180`,
 // `180x180`, `360`, `vr360`, `fisheye`, `equirect`, `cubemap` / `c3x2`, `eac`, plus the packing tokens VR releases
 // use (`3dh` / `sbs` / `lr` = side by side, `3dv` / `tb` / `ou` = top-bottom, `mono`).
-// `packingHint` = -1 none, 0 mono, 1 SBS, 2 TB. False when the name names no projection.
-bool ProjectionFromFilename(const std::string& path, Projection& out, int& packingHint);
+// DeoVR's names are understood too: `overunder` (TB) and the stereo-fisheye lens tokens
+// `fisheye190` / `rf52` (190 deg), `mkx200` (200 deg), `mkx220` / `vrca220` (220 deg).
+// `packingHint` = -1 none, 0 mono, 1 SBS, 2 TB. `fisheyeFovDeg` (optional) gets the lens
+// token's circle FOV, or 0 when the name states none. False when the name names no projection.
+bool ProjectionFromFilename(const std::string& path, Projection& out, int& packingHint,
+                            float* fisheyeFovDeg = nullptr);
 
 // The packing a VR frame's aspect implies (each eye's picture has a known aspect: 1:1 for
 // VR180 / fisheye, 2:1 for VR360, 3:2 for a 3x2 cubemap / EAC): 360 mono 2:1, 360 TB 1:1,
