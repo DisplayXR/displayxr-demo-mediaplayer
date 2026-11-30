@@ -106,9 +106,12 @@ if [ -n "$WELCOME" ]; then
     # Pro: the shared LICENSE + Pro's own welcome page (productbuild copies the whole
     # --resources dir, so a separate dir keeps the base .pkg's resources unchanged).
     [ -f "$WELCOME" ] || { echo "Error: $WELCOME not found" >&2; exit 1; }
+    # Pro also carries its own installer background art (installer/macos/pro/resources).
     mkdir -p "$WORK_DIR/resources"
     cp "$RESOURCES_DIR/LICENSE" "$WORK_DIR/resources/LICENSE"
     cp "$WELCOME" "$WORK_DIR/resources/welcome.html"
+    cp "$SCRIPT_DIR/pro/resources/background.png" "$SCRIPT_DIR/pro/resources/background-darkAqua.png" \
+        "$WORK_DIR/resources/"
     RESOURCES_DIR="$WORK_DIR/resources"
 fi
 
