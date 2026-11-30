@@ -228,6 +228,20 @@ exec "\$DIR/$BINARY" "\$@"
 EOF
 chmod 0755 "$STAGE/usr/bin/$PKG"
 
+# Menu icon (DisplayXR icon v3) into the hicolor theme, named after the package.
+# The Media Player has the full size set (linux/hicolor/); Pro installs its 512 px
+# launcher logo, which the theme scales for the smaller sizes.
+if [ "$PRO" = 1 ]; then
+  install -D -m 0644 "$ROOT/displayxr/icon_pro.png" \
+    "$STAGE/usr/share/icons/hicolor/512x512/apps/$PKG.png"
+else
+  for sz in 16 22 24 32 48 64 128 256 512; do
+    install -D -m 0644 "$ROOT/linux/hicolor/${sz}x${sz}/apps/$PKG.png" \
+      "$STAGE/usr/share/icons/hicolor/${sz}x${sz}/apps/$PKG.png"
+  done
+fi
+echo "==> hicolor menu icon staged ($PKG)"
+
 # Desktop menu entry.
 cat > "$STAGE/usr/share/applications/$PKG.desktop" <<EOF
 [Desktop Entry]
@@ -235,6 +249,7 @@ Type=Application
 Name=$DISPLAY_NAME
 Comment=$DESCRIPTION
 Exec=$PKG
+Icon=$PKG
 Terminal=false
 Categories=$DESKTOP_CATEGORIES
 EOF
