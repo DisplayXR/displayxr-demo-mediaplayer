@@ -6,11 +6,11 @@
 // Media Player Pro is the same trunk built with MEDIAPLAYER_PRO=1 (docs/PRO.md); CMake
 // passes the target's compile definitions to the resource compiler too.
 #if MEDIAPLAYER_PRO
-#define MP_RC_DESCRIPTION  "DisplayXR Media Player Pro"
+#define MP_RC_DESCRIPTION  "DXR Media Player Pro"
 #define MP_RC_INTERNAL     "mediaplayer_pro_handle_vk_win"
 #define MP_RC_ORIGINAL     "mediaplayer_pro_handle_vk_win.exe"
 #else
-#define MP_RC_DESCRIPTION  "DisplayXR Media Player"
+#define MP_RC_DESCRIPTION  "DXR Media Player"
 #define MP_RC_INTERNAL     "mediaplayer_handle_vk_win"
 #define MP_RC_ORIGINAL     "mediaplayer_handle_vk_win.exe"
 #endif

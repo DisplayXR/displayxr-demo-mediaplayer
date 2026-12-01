@@ -1,5 +1,5 @@
 #!/bin/bash
-# Create a macOS .app bundle for the Stereo Media Player demo, or (MP_PRODUCT=pro)
+# Create a macOS .app bundle for DXR Media Player, or (MP_PRODUCT=pro)
 # for Media Player Pro (docs/PRO.md) — same bundler, different names/ids/manifest.
 #
 # Adapted from the model/gauss demo bundles. The media player additionally links
@@ -16,7 +16,7 @@
 #
 # Usage: ./create_app_bundle.sh <binary-path> [output.app]
 # Env:
-#   MP_PRODUCT          "base" (default) = Stereo Media Player.app, com.displayxr.mediaplayer,
+#   MP_PRODUCT          "base" (default) = DXR Media Player.app, com.displayxr.mediaplayer,
 #                       binary mediaplayer_handle_vk_macos, launcher opens the sample image;
 #                       "pro" = Media Player Pro.app, com.displayxr.mediaplayer.pro, binary
 #                       mediaplayer_pro_handle_vk_macos, launcher opens nothing (idle screen).
@@ -29,14 +29,14 @@ MP_PRODUCT="${MP_PRODUCT:-base}"
 case "$MP_PRODUCT" in
     base)
         BINARY_NAME="mediaplayer_handle_vk_macos"
-        BUNDLE_DISPLAY_NAME="Stereo Media Player"
+        BUNDLE_DISPLAY_NAME="DXR Media Player"
         BUNDLE_ID="com.displayxr.mediaplayer"
         MANIFEST_BASENAME="mediaplayer_handle_vk_win.displayxr.json"
         ICNS_NAME="MediaPlayer.icns"
         LAUNCH_SAMPLE=1 ;;
     pro)
         BINARY_NAME="mediaplayer_pro_handle_vk_macos"
-        BUNDLE_DISPLAY_NAME="Media Player Pro"
+        BUNDLE_DISPLAY_NAME="DXR Media Player Pro"
         BUNDLE_ID="com.displayxr.mediaplayer.pro"
         MANIFEST_BASENAME="mediaplayer_pro_handle_vk_win.displayxr.json"
         ICNS_NAME="MediaPlayerPro.icns"

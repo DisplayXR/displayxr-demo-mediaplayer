@@ -25,9 +25,9 @@
 // The product name in the window title. Media Player Pro is the same trunk built with
 // MEDIAPLAYER_PRO=1 (docs/PRO.md).
 #if MEDIAPLAYER_PRO
-#define MP_PRODUCT_NAME "DisplayXR Media Player Pro"
+#define MP_PRODUCT_NAME "DXR Media Player Pro"
 #else
-#define MP_PRODUCT_NAME "DisplayXR Stereo Media Player"
+#define MP_PRODUCT_NAME "DXR Media Player"
 #endif
 
 #include <algorithm>

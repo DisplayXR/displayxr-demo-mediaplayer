@@ -50,7 +50,9 @@
 # --- Per-demo config (the ONLY part that differs between demos) -------------
 APP="mediaplayer"                                   # short id (dir + component)
 PKG="displayxr-mediaplayer"                         # .deb package + wrapper name
-DISPLAY_NAME="DisplayXR Stereo Media Player"
+DISPLAY_NAME="DXR Media Player"
+GENERIC_NAME="Stereo 3D Media Player"              # .desktop GenericName= (plain description)
+KEYWORDS="DisplayXR;DXR;3D;stereo;SBS;photo;video;media;player;"
 DESCRIPTION="Stereo 3D photo & video player (SBS / LR / anaglyph) for glasses-free 3D displays."
 BINARY="mediaplayer_handle_vk_linux"                # build/<BINARY>
 DESKTOP_CATEGORIES="AudioVideo;Player;"
@@ -97,7 +99,9 @@ if [ "$PRO" = 1 ]; then
   # driver, #164); OpenColorIO is not built in (see PRO_NOTE).
   APP="mediaplayer-pro"
   PKG="displayxr-mediaplayer-pro"
-  DISPLAY_NAME="DisplayXR Media Player Pro"
+  DISPLAY_NAME="DXR Media Player Pro"
+  GENERIC_NAME="3D Monitoring and Review Player"
+  KEYWORDS="DisplayXR;DXR;3D;stereo;monitoring;review;QC;video;player;"
   DESCRIPTION="3D monitoring and review for glasses-free 3D displays: stereo QC, looks, rig checks."
   BINARY="mediaplayer_pro_handle_vk_linux"
   SHELL_MANIFEST="mediaplayer_pro_handle_vk_win.displayxr.json"
@@ -247,6 +251,8 @@ cat > "$STAGE/usr/share/applications/$PKG.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=$DISPLAY_NAME
+GenericName=$GENERIC_NAME
+Keywords=$KEYWORDS
 Comment=$DESCRIPTION
 Exec=$PKG
 Icon=$PKG

@@ -20,6 +20,13 @@
 #include <cstring>
 #include <string>
 
+// The OpenXR / Vulkan application name: the product name the user sees (DXR naming).
+#if MEDIAPLAYER_PRO
+#define MP_XR_APP_NAME "DXR Media Player Pro"
+#else
+#define MP_XR_APP_NAME "DXR Media Player"
+#endif
+
 namespace mp {
 
 namespace {
@@ -168,7 +175,7 @@ bool XrSession::InitInstanceAndSystem() {
 #endif
 
     XrInstanceCreateInfo ci = {XR_TYPE_INSTANCE_CREATE_INFO};
-    std::strncpy(ci.applicationInfo.applicationName, "DisplayXR Media Player",
+    std::strncpy(ci.applicationInfo.applicationName, MP_XR_APP_NAME,
                  XR_MAX_APPLICATION_NAME_SIZE - 1);
     ci.applicationInfo.applicationVersion = 1;
     std::strncpy(ci.applicationInfo.engineName, "None", XR_MAX_ENGINE_NAME_SIZE - 1);
@@ -387,7 +394,7 @@ bool XrSession::CreateVulkanDevice() {
 
     VkApplicationInfo appInfo = {};
     appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    appInfo.pApplicationName = "DisplayXR Media Player";
+    appInfo.pApplicationName = MP_XR_APP_NAME;
     appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
     appInfo.pEngineName = "None";
     appInfo.apiVersion = VK_API_VERSION_1_1;

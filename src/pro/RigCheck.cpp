@@ -598,7 +598,7 @@ std::string ColourFixCc(const ColourMatch& c) {
     std::snprintf(b, sizeof(b),
                   "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                   "<ColorCorrection id=\"right_eye_to_left\">\n"
-                  "  <Description>DisplayXR Media Player Pro rig check: right eye matched to the left "
+                  "  <Description>DXR Media Player Pro rig check: right eye matched to the left "
                   "(R %+.2f%% G %+.2f%% B %+.2f%%%s)</Description>\n"
                   "  <SOPNode>\n"
                   "    <Slope>%.6f %.6f %.6f</Slope>\n"
