@@ -279,7 +279,7 @@ public:
 
     // Pro launches with eye-swap and convergence controls on the inspector, so the
     // trunk's top-bar title is replaced.
-    static const char* ProductName() { return "DisplayXR Media Player Pro"; }
+    static const char* ProductName() { return "DXR Media Player Pro"; }
 
 private:
     void SetMode(ViewMode m, bool announce);

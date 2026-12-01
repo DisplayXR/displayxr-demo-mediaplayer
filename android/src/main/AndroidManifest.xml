@@ -75,7 +75,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="DisplayXR Media Player">
+        android:label="DXR Media Player">
 
         <!--
             Orientation is NOT locked — the app renders a per-orientation

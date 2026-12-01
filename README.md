@@ -1,4 +1,4 @@
-# DisplayXR Stereo Media Player
+# DXR Media Player
 
 A lightweight, cross-platform **stereo media player** for the
 [DisplayXR runtime](https://github.com/DisplayXR/displayxr-runtime). Plays

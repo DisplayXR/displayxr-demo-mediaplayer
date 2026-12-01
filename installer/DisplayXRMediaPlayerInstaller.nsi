@@ -1,4 +1,4 @@
-﻿; DisplayXR Stereo Media Player Demo — Windows Installer
+﻿; DXR Media Player — Windows Installer
 ; Copyright 2026, DisplayXR
 ; SPDX-License-Identifier: Apache-2.0
 ;
@@ -71,7 +71,7 @@ Unicode true
 ;--------------------------------
 ; General
 
-Name "DisplayXR Stereo Media Player ${VERSION}"
+Name "DXR Media Player ${VERSION}"
 !ifdef INNER
     ; Throwaway inner installer: only emits the uninstaller to %TEMP%.
     OutFile "$%TEMP%\DisplayXRMediaPlayerSetup_inner.exe"
@@ -125,8 +125,8 @@ ShowUninstDetails show
 !define MUI_HEADERIMAGE_BITMAP "${SOURCE_DIR}\installer\assets\nsis_header.bmp"
 !define MUI_WELCOMEFINISHPAGE_BITMAP   "${SOURCE_DIR}\installer\assets\nsis_welcome.bmp"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SOURCE_DIR}\installer\assets\nsis_welcome.bmp"
-!define MUI_WELCOMEPAGE_TITLE "DisplayXR Stereo Media Player Setup"
-!define MUI_WELCOMEPAGE_TEXT "This will install the Stereo Media Player reference demo for the DisplayXR runtime.$\r$\n$\r$\nThe DisplayXR runtime must be installed first."
+!define MUI_WELCOMEPAGE_TITLE "DXR Media Player Setup"
+!define MUI_WELCOMEPAGE_TEXT "This will install DXR Media Player for the DisplayXR runtime.$\r$\n$\r$\nThe DisplayXR runtime must be installed first."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -172,7 +172,7 @@ FunctionEnd
 ;--------------------------------
 ; Install
 
-Section "Stereo Media Player Demo" SecDemo
+Section "DXR Media Player" SecDemo
     SectionIn RO
 
     SetRegView 64
@@ -220,7 +220,7 @@ Section "Stereo Media Player Demo" SecDemo
     FileOpen $0 "$APPDATA\DisplayXR\apps\mediaplayer.displayxr.json" w
     FileWrite $0 '{$\r$\n'
     FileWrite $0 '  "schema_version": 1,$\r$\n'
-    FileWrite $0 '  "name": "Stereo Media Player",$\r$\n'
+    FileWrite $0 '  "name": "Media Player",$\r$\n'
     FileWrite $0 '  "type": "3d",$\r$\n'
     FileWrite $0 '  "category": "demo",$\r$\n'
     FileWrite $0 '  "display_mode": "auto",$\r$\n'
@@ -251,7 +251,7 @@ Section "Stereo Media Player Demo" SecDemo
     WriteUninstaller "$INSTDIR\Uninstall.exe"
 !endif
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRMediaPlayer" \
-        "DisplayName" "DisplayXR Stereo Media Player Demo"
+        "DisplayName" "DXR Media Player"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRMediaPlayer" \
         "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRMediaPlayer" \
@@ -278,12 +278,23 @@ Section "Stereo Media Player Demo" SecDemo
         "EstimatedSize" "$0"
 SectionEnd
 
-Section "Start Menu Shortcut" SecShortcut
+Section "Shortcuts" SecShortcut
     SetShellVarContext all
+    ; Shortcut working dir = $OUTPATH at CreateShortCut time; pin it to the install dir.
+    SetOutPath "$INSTDIR"
+    ; Pre-rename name (before "DXR Media Player"): an upgrade would otherwise leave the
+    ; old .lnk behind next to the new one.
+    Delete "$SMPROGRAMS\DisplayXR\Stereo Media Player.lnk"
+    Delete "$DESKTOP\Stereo Media Player.lnk"
     CreateDirectory "$SMPROGRAMS\DisplayXR"
     ; Launch with no argument so the app opens on the DisplayXR idle screen (mark +
     ; "Media Player"); the user opens media via the in-app picker (Open / Ctrl+O).
-    CreateShortCut "$SMPROGRAMS\DisplayXR\Stereo Media Player.lnk" \
+    CreateShortCut "$SMPROGRAMS\DisplayXR\DXR Media Player.lnk" \
+        "$INSTDIR\mediaplayer_handle_vk_win.exe" "" \
+        "$INSTDIR\mediaplayer_handle_vk_win.exe" 0
+    ; Desktop shortcut. All-users context, so it lands on the Public desktop (matches
+    ; the HKLM install and the all-users Start-menu entry).
+    CreateShortCut "$DESKTOP\DXR Media Player.lnk" \
         "$INSTDIR\mediaplayer_handle_vk_win.exe" "" \
         "$INSTDIR\mediaplayer_handle_vk_win.exe" 0
 SectionEnd
@@ -323,7 +334,11 @@ Section "Uninstall"
     RMDir "$INSTDIR"
     RMDir "$PROGRAMFILES64\DisplayXR\Demos"
 
+    ; Start-menu + desktop shortcuts (current name and the pre-rename name).
+    Delete "$SMPROGRAMS\DisplayXR\DXR Media Player.lnk"
     Delete "$SMPROGRAMS\DisplayXR\Stereo Media Player.lnk"
+    Delete "$DESKTOP\DXR Media Player.lnk"
+    Delete "$DESKTOP\Stereo Media Player.lnk"
     ; Don't RMDir $SMPROGRAMS\DisplayXR — the runtime's own shortcuts may live there.
 
     DeleteRegKey HKLM "Software\DisplayXR\Demos\MediaPlayer"
@@ -335,9 +350,9 @@ SectionEnd
 ; Version metadata
 
 VIProductVersion "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}.0"
-VIAddVersionKey "ProductName" "DisplayXR Stereo Media Player Demo"
+VIAddVersionKey "ProductName" "DXR Media Player"
 VIAddVersionKey "CompanyName" "DisplayXR"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 DisplayXR"
-VIAddVersionKey "FileDescription" "DisplayXR Stereo Media Player Demo Installer"
+VIAddVersionKey "FileDescription" "DXR Media Player Installer"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"

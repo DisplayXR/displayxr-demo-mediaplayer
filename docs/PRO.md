@@ -16,7 +16,7 @@ This is the developer reference. For using the player, see the
 | Build | always | `MP_BUILD_PRO` (ON by default on Windows, OFF elsewhere; `scripts/build_macos.sh --pro`) |
 | Compile flag | `MEDIAPLAYER_PRO=0` | `MEDIAPLAYER_PRO=1` + `src/pro/` |
 | Installer | `DisplayXRMediaPlayerSetup-X.Y.Z.exe`, `DisplayXRMediaPlayer-X.Y.Z.pkg` | `DisplayXRMediaPlayerProSetup-X.Y.Z.exe`, `DisplayXRMediaPlayerPro-X.Y.Z.pkg`, `displayxr-mediaplayer-pro_X.Y.Z_amd64.deb` |
-| Install dir | `Program Files\DisplayXR\Demos\MediaPlayer`, `/Applications/Stereo Media Player.app` | `Program Files\DisplayXR\Apps\MediaPlayerPro`, `/Applications/Media Player Pro.app` |
+| Install dir | `Program Files\DisplayXR\Demos\MediaPlayer`, `/Applications/DXR Media Player.app` | `Program Files\DisplayXR\Apps\MediaPlayerPro`, `/Applications/DXR Media Player Pro.app` |
 | macOS bundle / pkg id | `com.displayxr.mediaplayer` | `com.displayxr.mediaplayer.pro` (installs alongside) |
 | Release tag | `vX.Y.Z` | `pro-vX.Y.Z` |
 | In the DisplayXR bundle / `versions.json` | yes | **no** |
@@ -143,10 +143,10 @@ MP_PRODUCT=pro DISPLAYXR_VERSION=0.1.0 installer/macos/build_installer.sh build/
 `--ocio` runs `brew install opencolorio` when it is missing and configures
 `-DMP_OCIO_ROOT=$(brew --prefix opencolorio)`. The bundler copies OpenColorIO and its
 dylibs (Imath, yaml-cpp, pystring, minizip-ng, zlib-ng) into
-`Media Player Pro.app/Contents/Resources/lib` and relinks them to `@rpath`, like FFmpeg.
+`DXR Media Player Pro.app/Contents/Resources/lib` and relinks them to `@rpath`, like FFmpeg.
 The Pro app (`installer/macos/create_app_bundle.sh` with `MP_PRODUCT=pro`) is
-`Media Player Pro.app`, bundle id and package id `com.displayxr.mediaplayer.pro`
-(`installer/macos/pro/Distribution.xml`), so it installs next to the Stereo Media Player
+`DXR Media Player Pro.app`, bundle id and package id `com.displayxr.mediaplayer.pro`
+(`installer/macos/pro/Distribution.xml`), so it installs next to DXR Media Player
 instead of over it. Its launcher opens no sample image (Pro starts on the idle screen).
 Run a dev build with
 `XR_RUNTIME_JSON=<runtime>/build/openxr_displayxr-dev.json build/mediaplayer_pro_handle_vk_macos`.
