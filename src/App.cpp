@@ -2429,7 +2429,7 @@ bool App::LoadMediaFile(const std::string& path) {
         if (dxrSbs) {
             meta = MediaInfo{};
             meta.layout = StereoLayout::SbsFull;
-            meta.format = "DisplayXR Camera";
+            meta.format = "DXR Camera";
         }
         MediaInfo vinfo = MediaSource::Resolve(
             path, MediaKind::Video, pr.ok ? pr.width : 0, pr.ok ? pr.height : 0,
@@ -2660,7 +2660,7 @@ bool App::LoadMediaFile(const std::string& path) {
     const dxrfile::StillInfo dxrStill = img.width > 0 && IsJpegFile(path) ? dxrfile::ReadStillFile(path) : dxrfile::StillInfo{};
     MediaInfo dxrMeta;
     dxrMeta.layout = StereoLayout::SbsFull;
-    dxrMeta.format = "DisplayXR Camera";
+    dxrMeta.format = "DXR Camera";
     // The layer that solves unsuffixed stills: a half-SBS frame is dimensionally identical
     // to a mono one, so only the pixels can tell them apart.
     StereoDetectResult content;
