@@ -144,6 +144,11 @@ public:
     bool HistoryStep(int dir);
     // Desktop: the details view (one row per file) instead of the grid.
     void SetDetails(bool on) { details_ = on; }
+    // Touch: each file's name under its tile (View options > "Show file names"). `path`
+    // keeps the choice between launches ("names=1"); empty keeps it in memory only.
+    void SetNamesPrefsFile(const std::string& path);
+    void SetShowNames(bool on);
+    bool ShowNames() const { return names_; }
     // Desktop: show only the names holding `query` (any case), as the search box does.
     void SetQuery(const std::string& query);
     // Ctrl+F: the search box takes the keyboard.
@@ -290,6 +295,8 @@ private:
     // Desktop: the selected files' ids in grid order.
     std::vector<int64_t> SelectedInOrder() const;
     bool details_ = false;         // desktop: the details view
+    bool names_ = false;           // touch: file names on the tiles (SetShowNames)
+    std::string namesPrefs_;       // ... kept in this file (SetNamesPrefsFile)
     float cardW_ = 176.0f;         // desktop grid: a card's width, design px (the size slider)
     float cardShown_ = 0.0f;       // ... as drawn: eases to cardW_ (0: not drawn yet)
     float lastStep_ = 0.0f;        // the last frame's row pitch, to hold the view on a resize
