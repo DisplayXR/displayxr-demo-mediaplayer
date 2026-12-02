@@ -75,6 +75,7 @@ FetchContent_Declare(imgui
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(imgui)
 include(${REPO_ROOT}/cmake/UiFont.cmake)
+include(${REPO_ROOT}/cmake/dxrmedia.cmake)  # the stereo media format library (DxrStereo.cpp)
 set(MP_IMGUI_DIR "${imgui_SOURCE_DIR}")
 set(MP_IMGUI_SOURCES
     ${MP_IMGUI_DIR}/imgui.cpp
@@ -147,6 +148,8 @@ add_library(mediaplayer_vk_android SHARED
     # Container layer of the same resolution: two-track ("LVF v2") detection plus the
     # `mett` convergence curve. Android-local because it is pure NDK AMediaExtractor.
     lvf_probe_android.cpp
+    dxr_video_android.cpp                      # DisplayXR Camera clips (sbs-lr + per-frame convergence)
+    ${REPO_ROOT}/src/media/DxrStereo.cpp       # ...and stills: the format's reader, in the player's terms
     ${REPO_ROOT}/src/media/LifLoader.cpp
     ${REPO_ROOT}/src/media/DepthWarp.cpp
     ${REPO_ROOT}/src/media/MpoLoader.cpp
@@ -215,6 +218,7 @@ target_link_libraries(mediaplayer_vk_android
     native_app_glue
     OpenXR::openxr_loader
     nlohmann_json::nlohmann_json
+    dxrmedia   # DisplayXR Camera stills + clips (cmake/dxrmedia.cmake)
     vulkan
     mediandk   # AMediaExtractor + AMediaCodec (framework-native video + audio decode)
     aaudio     # audio output (AudioPlayer → A/V master clock)
