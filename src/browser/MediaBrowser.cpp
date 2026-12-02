@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <fstream>
 #include <iterator>
 #include <utility>
 
@@ -1410,6 +1411,16 @@ MediaBrowser::Action MediaBrowser::Grid(ImVec2 min, ImVec2 max, double now) {
             ui::DrawGlyph(dl, Glyph::Cloud, ImVec2((c0.x + c1.x) * 0.5f, (c0.y + c1.y) * 0.5f), s * 1.4f,
                           kBadgeText, true);
         }
+        if (names_) {
+            // The file's name along the tile's foot, over a dark band (View options).
+            FontScope small(TextStyle::Small);
+            const float fh = ImGui::GetFontSize();
+            const float bandH = Round(fh + margin * 2.0f);
+            const ImVec2 n0(a.x, b.y - bandH);
+            dl->AddRectFilled(n0, b, stereo_ ? kBadgeOpaque : kBadge);
+            dl->AddText(ImVec2(a.x + margin, Round(n0.y + (bandH - fh) * 0.5f)), kBadgeText,
+                        ui::FitText(item.name, b.x - a.x - margin * 2.0f).c_str());
+        }
         if (p == hovered && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
             if (item.cloudOnly)
                 ImGui::SetTooltip("%s\nIn the cloud: opening it downloads it", item.name.c_str());
@@ -1696,6 +1707,22 @@ void MediaBrowser::UpdatePinnedRows() {
     dirty_ = true;
 }
 
+void MediaBrowser::SetNamesPrefsFile(const std::string& path) {
+    namesPrefs_ = path;
+    if (path.empty()) return;
+    std::ifstream in(path);
+    std::string line;
+    while (std::getline(in, line))
+        if (line.rfind("names=", 0) == 0) names_ = line.substr(6, 1) == "1";
+}
+
+void MediaBrowser::SetShowNames(bool on) {
+    names_ = on;
+    if (namesPrefs_.empty()) return;
+    std::ofstream out(namesPrefs_, std::ios::trunc);
+    out << "names=" << (on ? 1 : 0) << "\n";
+}
+
 void MediaBrowser::SetViewPrefs(const DeskViewPrefs& prefs) {
     details_ = prefs.details;
     cardW_ = std::min(kCardMax, std::max(kCardMin, prefs.cardW));
@@ -1957,6 +1984,12 @@ void MediaBrowser::ViewOptionsSheet(float width, float top, float bottom) {
     if (option("Newest first", options_.order == SortOrder::NewestFirst)) options_.order = SortOrder::NewestFirst;
     if (option("Oldest first", options_.order == SortOrder::OldestFirst)) options_.order = SortOrder::OldestFirst;
     heading("Files");
+    {
+        // Not a filter: the grid keeps its place (no `changed`, so no re-query and no scroll).
+        FontScope row(TextStyle::Row);
+        if (ImGui::Selectable("Show file names", names_, ImGuiSelectableFlags_DontClosePopups, ImVec2(0.0f, rowH)))
+            SetShowNames(!names_);
+    }
     if (option("Show unsupported files", showUnsupported_)) {
         showUnsupported_ = !showUnsupported_;
         if (!showUnsupported_ && CurrentSource().kind == SourceKind::Unsupported) {

@@ -3356,6 +3356,8 @@ bring_up(struct android_app *app)
 			                         g_vk_device, frames_in_flight(),
 			                         std::string(app->activity->internalDataPath) + "/stereo_verdicts.txt"),
 			    std::memory_order_relaxed);
+			if (g_browser_ready.load(std::memory_order_relaxed))  // View options > "Show file names"
+				g_browser.SetNamesPrefsFile(std::string(app->activity->internalDataPath) + "/browser_names.txt");
 			if (g_browser_ready.load(std::memory_order_relaxed)) {  // the 3D grid's photo pairs (#180)
 				// Kept between launches in Context.getCacheDir()/stereo_thumbs: the files dir's
 				// sibling "cache" (both under the app's data dir), which the OS may clear.
