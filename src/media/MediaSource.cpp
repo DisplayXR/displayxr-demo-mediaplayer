@@ -107,7 +107,9 @@ bool IsHeifExt(const std::string& lower) {
 }  // namespace
 
 MediaInfo MediaSource::Identify(const std::string& path, int /*imageWidth*/, int /*imageHeight*/) {
-    const std::string lower = Lower(path);
+    // A URL (a DeoVR library's encoding) keeps its extension before any query / fragment.
+    std::string lower = Lower(path);
+    if (lower.find("://") != std::string::npos) lower = lower.substr(0, lower.find_first_of("?#"));
     MediaInfo info;
 
     if (EndsWith(lower, ".jpg") || EndsWith(lower, ".jpeg") || EndsWith(lower, ".png") ||

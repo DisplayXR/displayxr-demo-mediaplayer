@@ -130,7 +130,7 @@ Projection FromSpherical(int kind, float horizCoverageDeg) {
     }
 }
 
-bool ProjectionFromFilename(const std::string& path, Projection& out, int& packingHint) {
+bool ProjectionFromFilename(const std::string& path, Projection& out, int& packingHint, float* fisheyeFovDeg) {
     std::string base = path;
     const size_t slash = base.find_last_of("/\\");
     if (slash != std::string::npos) base = base.substr(slash + 1);
@@ -139,6 +139,7 @@ bool ProjectionFromFilename(const std::string& path, Projection& out, int& packi
     std::transform(base.begin(), base.end(), base.begin(), [](unsigned char c) { return (char)std::tolower(c); });
 
     bool is180 = false, is360 = false, fish = false, equi = false, cube = false, eac = false;
+    float fishFov = 0.0f;  // a lens token's circle FOV (DeoVR's names); 0 = not stated
     packingHint = -1;
     std::string tok;
     for (size_t i = 0; i <= base.size(); ++i) {
@@ -151,15 +152,21 @@ bool ProjectionFromFilename(const std::string& path, Projection& out, int& packi
             if (tok == "vr180" || tok == "180" || tok == "180x180" || tok == "180x180_3dh") is180 = true;
             else if (tok == "vr360" || tok == "360" || tok == "360x180") is360 = true;
             else if (tok == "fisheye" || tok == "fisheye180" || tok == "dualfisheye") fish = true;
+            // DeoVR's lens tokens (deovr.com/doc): Canon RF5.2 / dual fisheye 190, the MKX200 /
+            // MKX220 and VRCA220 lenses. Each is a stereo fisheye with a known circle FOV.
+            else if (tok == "fisheye190" || tok == "rf52") fish = true, fishFov = 190.0f;
+            else if (tok == "mkx200") fish = true, fishFov = 200.0f;
+            else if (tok == "mkx220" || tok == "vrca220") fish = true, fishFov = 220.0f;
             else if (tok == "equirect" || tok == "erp" || tok == "equirectangular") equi = true;
             else if (tok == "cubemap" || tok == "c3x2" || tok == "cbmp") cube = true;
             else if (tok == "eac") eac = true;
             else if (tok == "3dh" || tok == "sbs" || tok == "lr" || tok == "rl") packingHint = 1;
-            else if (tok == "3dv" || tok == "tb" || tok == "ou" || tok == "bt") packingHint = 2;
+            else if (tok == "3dv" || tok == "tb" || tok == "ou" || tok == "bt" || tok == "overunder") packingHint = 2;
             else if (tok == "mono" || tok == "2d") packingHint = 0;
         }
         tok.clear();
     }
+    if (fisheyeFovDeg) *fisheyeFovDeg = fish ? fishFov : 0.0f;
     if (fish) out = Projection::Fisheye;
     else if (eac) out = Projection::Eac;
     else if (cube) out = Projection::Cubemap;
