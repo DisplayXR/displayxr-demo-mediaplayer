@@ -50,7 +50,9 @@
 # --- Per-demo config (the ONLY part that differs between demos) -------------
 APP="mediaplayer"                                   # short id (dir + component)
 PKG="displayxr-mediaplayer"                         # .deb package + wrapper name
-DISPLAY_NAME="DisplayXR Stereo Media Player"
+DISPLAY_NAME="DXR Media Player"
+GENERIC_NAME="Stereo 3D Media Player"              # .desktop GenericName= (plain description)
+KEYWORDS="DisplayXR;DXR;3D;stereo;SBS;photo;video;media;player;"
 DESCRIPTION="Stereo 3D photo & video player (SBS / LR / anaglyph) for glasses-free 3D displays."
 BINARY="mediaplayer_handle_vk_linux"                # build/<BINARY>
 DESKTOP_CATEGORIES="AudioVideo;Player;"
@@ -97,7 +99,9 @@ if [ "$PRO" = 1 ]; then
   # driver, #164); OpenColorIO is not built in (see PRO_NOTE).
   APP="mediaplayer-pro"
   PKG="displayxr-mediaplayer-pro"
-  DISPLAY_NAME="DisplayXR Media Player Pro"
+  DISPLAY_NAME="DXR Media Player Pro"
+  GENERIC_NAME="3D Monitoring and Review Player"
+  KEYWORDS="DisplayXR;DXR;3D;stereo;monitoring;review;QC;video;player;"
   DESCRIPTION="3D monitoring and review for glasses-free 3D displays: stereo QC, looks, rig checks."
   BINARY="mediaplayer_pro_handle_vk_linux"
   SHELL_MANIFEST="mediaplayer_pro_handle_vk_win.displayxr.json"
@@ -228,13 +232,30 @@ exec "\$DIR/$BINARY" "\$@"
 EOF
 chmod 0755 "$STAGE/usr/bin/$PKG"
 
+# Menu icon (DisplayXR icon v3) into the hicolor theme, named after the package.
+# The Media Player has the full size set (linux/hicolor/); Pro installs its 512 px
+# launcher logo, which the theme scales for the smaller sizes.
+if [ "$PRO" = 1 ]; then
+  install -D -m 0644 "$ROOT/displayxr/icon_pro.png" \
+    "$STAGE/usr/share/icons/hicolor/512x512/apps/$PKG.png"
+else
+  for sz in 16 22 24 32 48 64 128 256 512; do
+    install -D -m 0644 "$ROOT/linux/hicolor/${sz}x${sz}/apps/$PKG.png" \
+      "$STAGE/usr/share/icons/hicolor/${sz}x${sz}/apps/$PKG.png"
+  done
+fi
+echo "==> hicolor menu icon staged ($PKG)"
+
 # Desktop menu entry.
 cat > "$STAGE/usr/share/applications/$PKG.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=$DISPLAY_NAME
+GenericName=$GENERIC_NAME
+Keywords=$KEYWORDS
 Comment=$DESCRIPTION
 Exec=$PKG
+Icon=$PKG
 Terminal=false
 Categories=$DESKTOP_CATEGORIES
 EOF

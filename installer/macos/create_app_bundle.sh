@@ -1,5 +1,5 @@
 #!/bin/bash
-# Create a macOS .app bundle for the Stereo Media Player demo, or (MP_PRODUCT=pro)
+# Create a macOS .app bundle for DXR Media Player, or (MP_PRODUCT=pro)
 # for Media Player Pro (docs/PRO.md) — same bundler, different names/ids/manifest.
 #
 # Adapted from the model/gauss demo bundles. The media player additionally links
@@ -16,7 +16,7 @@
 #
 # Usage: ./create_app_bundle.sh <binary-path> [output.app]
 # Env:
-#   MP_PRODUCT          "base" (default) = Stereo Media Player.app, com.displayxr.mediaplayer,
+#   MP_PRODUCT          "base" (default) = DXR Media Player.app, com.displayxr.mediaplayer,
 #                       binary mediaplayer_handle_vk_macos, launcher opens the sample image;
 #                       "pro" = Media Player Pro.app, com.displayxr.mediaplayer.pro, binary
 #                       mediaplayer_pro_handle_vk_macos, launcher opens nothing (idle screen).
@@ -29,15 +29,17 @@ MP_PRODUCT="${MP_PRODUCT:-base}"
 case "$MP_PRODUCT" in
     base)
         BINARY_NAME="mediaplayer_handle_vk_macos"
-        BUNDLE_DISPLAY_NAME="Stereo Media Player"
+        BUNDLE_DISPLAY_NAME="DXR Media Player"
         BUNDLE_ID="com.displayxr.mediaplayer"
         MANIFEST_BASENAME="mediaplayer_handle_vk_win.displayxr.json"
+        ICNS_NAME="MediaPlayer.icns"
         LAUNCH_SAMPLE=1 ;;
     pro)
         BINARY_NAME="mediaplayer_pro_handle_vk_macos"
-        BUNDLE_DISPLAY_NAME="Media Player Pro"
+        BUNDLE_DISPLAY_NAME="DXR Media Player Pro"
         BUNDLE_ID="com.displayxr.mediaplayer.pro"
         MANIFEST_BASENAME="mediaplayer_pro_handle_vk_win.displayxr.json"
+        ICNS_NAME="MediaPlayerPro.icns"
         LAUNCH_SAMPLE=0 ;;
     *) echo "Error: MP_PRODUCT must be base or pro (got '$MP_PRODUCT')" >&2; exit 2 ;;
 esac
@@ -77,6 +79,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <string>${BUNDLE_DISPLAY_NAME}</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
+    <key>CFBundleIconFile</key>
+    <string>${ICNS_NAME%.icns}</string>
     <key>CFBundleShortVersionString</key>
     <string>${VERSION}</string>
     <key>CFBundleVersion</key>
@@ -117,6 +121,14 @@ cat >> "$LAUNCHER_PATH" <<LAUNCHER
 exec "\$DIR/${BINARY_NAME}" "\$@"
 LAUNCHER
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BUNDLE_DISPLAY_NAME"
+
+# --- App icon (DisplayXR icon v3, installer/macos/*.icns) ---
+ICNS_SRC="$REPO_ROOT/installer/macos/$ICNS_NAME"
+if [ ! -f "$ICNS_SRC" ]; then
+    echo "Error: app icon $ICNS_SRC missing" >&2
+    exit 1
+fi
+cp "$ICNS_SRC" "$APP_BUNDLE/Contents/Resources/$ICNS_NAME"
 
 # --- Resources: binary + bundled sample image ---
 cp "$BIN_SRC" "$APP_BUNDLE/Contents/Resources/$BINARY_NAME"

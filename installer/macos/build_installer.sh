@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the macOS .pkg for the Stereo Media Player demo.
+# Build the macOS .pkg for DXR Media Player.
 #
 # Usage:
 #   DISPLAYXR_VERSION=1.4.0 ./build_installer.sh <binary-path> [output.pkg]
@@ -7,11 +7,11 @@
 #
 # MP_PRODUCT=pro builds Media Player Pro (docs/PRO.md) instead: "Media Player Pro.app",
 # component identifier com.displayxr.mediaplayer.pro (so it installs ALONGSIDE the
-# Stereo Media Player, never over it), installer/macos/pro/Distribution.xml +
+# DXR Media Player, never over it), installer/macos/pro/Distribution.xml +
 # welcome.html, default output DisplayXRMediaPlayerPro-<v>.pkg.
 #
 # Two-stage build (mirroring the model/gauss demos + displayxr-runtime):
-#   1. create_app_bundle.sh  → Applications/Stereo Media Player.app  (bundles
+#   1. create_app_bundle.sh  → Applications/DXR Media Player.app  (bundles
 #      the binary + FFmpeg/Vulkan/OpenXR dylibs + MoltenVK ICD via dylibbundler)
 #   2. pkgbuild --root <staging>          → mediaplayer.pkg  (component .pkg)
 #   3. productbuild --distribution ...    → DisplayXRMediaPlayer-<v>.pkg
@@ -31,17 +31,19 @@ MP_PRODUCT="${MP_PRODUCT:-base}"
 case "$MP_PRODUCT" in
     base)
         PRODUCT_LABEL="DisplayXRMediaPlayer"
-        APP_NAME="Stereo Media Player.app"
+        APP_NAME="DXR Media Player.app"
         PKG_ID="com.displayxr.mediaplayer"
         COMPONENT_NAME="mediaplayer.pkg"
         DIST_XML="$SCRIPT_DIR/Distribution.xml"
+        PKG_SCRIPTS="$SCRIPT_DIR/scripts"         # preinstall: removes "Stereo Media Player.app"
         WELCOME="" ;;   # resources/ as-is
     pro)
         PRODUCT_LABEL="DisplayXRMediaPlayerPro"
-        APP_NAME="Media Player Pro.app"
+        APP_NAME="DXR Media Player Pro.app"
         PKG_ID="com.displayxr.mediaplayer.pro"
         COMPONENT_NAME="mediaplayer_pro.pkg"
         DIST_XML="$SCRIPT_DIR/pro/Distribution.xml"
+        PKG_SCRIPTS="$SCRIPT_DIR/pro/scripts"     # preinstall: removes "Media Player Pro.app"
         WELCOME="$SCRIPT_DIR/pro/welcome.html" ;;
     *) echo "Error: MP_PRODUCT must be base or pro (got '$MP_PRODUCT')" >&2; exit 2 ;;
 esac
@@ -91,8 +93,27 @@ fi
 
 # --- pkgbuild: component package ---
 COMPONENT_PKG="$WORK_DIR/$COMPONENT_NAME"
+# --- Rename migration: component plist + preinstall --------------------------
+# The .app was renamed (DXR naming): "Stereo Media Player.app" -> "DXR Media Player.app",
+# "Media Player Pro.app" -> "DXR Media Player Pro.app".
+# 1. Not relocatable: by default pkgbuild marks a bundle relocatable, so an
+#    upgrade over the old-named .app (same bundle id) would be installed INTO
+#    that old path. Pin every bundle to its payload path instead.
+# 2. preinstall removes the old-named .app (that exact path only) so the user
+#    is not left with two copies.
+COMPONENT_PLIST="$WORK_DIR/component.plist"
+pkgbuild --analyze --root "$PAYLOAD_ROOT" "$COMPONENT_PLIST"
+i=0
+while plutil -extract "$i" xml1 -o /dev/null "$COMPONENT_PLIST" >/dev/null 2>&1; do
+    plutil -replace "$i.BundleIsRelocatable" -bool NO "$COMPONENT_PLIST"
+    i=$((i + 1))
+done
+[ "$i" -ge 1 ] || { echo "Error: no bundle found in $COMPONENT_PLIST" >&2; exit 1; }
+
 pkgbuild \
     --root "$PAYLOAD_ROOT" \
+    --component-plist "$COMPONENT_PLIST" \
+    --scripts "$PKG_SCRIPTS" \
     --identifier "$PKG_ID" \
     --version "$VERSION" \
     --install-location / \
@@ -106,9 +127,12 @@ if [ -n "$WELCOME" ]; then
     # Pro: the shared LICENSE + Pro's own welcome page (productbuild copies the whole
     # --resources dir, so a separate dir keeps the base .pkg's resources unchanged).
     [ -f "$WELCOME" ] || { echo "Error: $WELCOME not found" >&2; exit 1; }
+    # Pro also carries its own installer background art (installer/macos/pro/resources).
     mkdir -p "$WORK_DIR/resources"
     cp "$RESOURCES_DIR/LICENSE" "$WORK_DIR/resources/LICENSE"
     cp "$WELCOME" "$WORK_DIR/resources/welcome.html"
+    cp "$SCRIPT_DIR/pro/resources/background.png" "$SCRIPT_DIR/pro/resources/background-darkAqua.png" \
+        "$WORK_DIR/resources/"
     RESOURCES_DIR="$WORK_DIR/resources"
 fi
 

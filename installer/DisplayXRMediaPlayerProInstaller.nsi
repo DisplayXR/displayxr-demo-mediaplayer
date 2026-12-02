@@ -1,4 +1,4 @@
-﻿; DisplayXR Media Player Pro — Windows Installer
+﻿; DXR Media Player Pro — Windows Installer
 ;
 ; Media Player Pro is the Media Player trunk built with MEDIAPLAYER_PRO=1 (docs/PRO.md).
 ; It ships its OWN installer and release tags (pro-v*) and is deliberately NOT part of
@@ -77,7 +77,7 @@ Unicode true
 ;--------------------------------
 ; General
 
-Name "DisplayXR Media Player Pro ${VERSION}"
+Name "DXR Media Player Pro ${VERSION}"
 !ifdef INNER
     ; Throwaway inner installer: only emits the uninstaller to %TEMP%.
     OutFile "$%TEMP%\DisplayXRMediaPlayerProSetup_inner.exe"
@@ -129,11 +129,16 @@ ShowUninstDetails show
 
 !define MUI_ABORTWARNING
 
-; Installer / wizard / uninstaller icon — the demo's own (rounded) app logo.
+; Installer / wizard / uninstaller icon + wizard artwork — DisplayXR icon v3.
 !define MUI_ICON   "${SOURCE_DIR}\displayxr\icon_pro.ico"
-!define MUI_UNICON "${SOURCE_DIR}\displayxr\icon_pro.ico"
-!define MUI_WELCOMEPAGE_TITLE "DisplayXR Media Player Pro Setup"
-!define MUI_WELCOMEPAGE_TEXT "This will install Media Player Pro, the 3D monitoring and review player for the DisplayXR runtime.$\r$\n$\r$\nThe DisplayXR runtime must be installed first."
+!define MUI_UNICON "${SOURCE_DIR}\displayxr\icon_pro_uninstall.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${SOURCE_DIR}\installer\assets\pro\nsis_header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP   "${SOURCE_DIR}\installer\assets\pro\nsis_welcome.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SOURCE_DIR}\installer\assets\pro\nsis_welcome.bmp"
+!define MUI_WELCOMEPAGE_TITLE "DXR Media Player Pro Setup"
+!define MUI_WELCOMEPAGE_TEXT "This will install DXR Media Player Pro, the 3D monitoring and review player for the DisplayXR runtime.$\r$\n$\r$\nThe DisplayXR runtime must be installed first."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -200,7 +205,7 @@ FunctionEnd
 ;--------------------------------
 ; Install
 
-Section "Media Player Pro" SecPro
+Section "DXR Media Player Pro" SecPro
     SectionIn RO
 
     SetRegView 64
@@ -281,7 +286,7 @@ Section "Media Player Pro" SecPro
     WriteUninstaller "$INSTDIR\Uninstall.exe"
 !endif
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRMediaPlayerPro" \
-        "DisplayName" "DisplayXR Media Player Pro"
+        "DisplayName" "DXR Media Player Pro"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRMediaPlayerPro" \
         "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayXRMediaPlayerPro" \
@@ -334,17 +339,29 @@ Section "Station acceptance kit" SecAcceptance
     SetOutPath "$INSTDIR"
 SectionEnd
 
-Section "Start Menu Shortcut" SecShortcut
+Section "Shortcuts" SecShortcut
     SetShellVarContext all
+    ; Shortcut working dir = $OUTPATH at CreateShortCut time; pin it to the install dir.
+    SetOutPath "$INSTDIR"
+    ; Pre-rename names (before "DXR Media Player Pro"): an upgrade would otherwise leave
+    ; the old .lnk files behind next to the new ones.
+    Delete "$SMPROGRAMS\DisplayXR\Media Player Pro.lnk"
+    Delete "$SMPROGRAMS\DisplayXR\Media Player Pro (10-bit).lnk"
+    Delete "$DESKTOP\Media Player Pro.lnk"
     CreateDirectory "$SMPROGRAMS\DisplayXR"
     ; Launch with no argument so the app opens on the DisplayXR idle screen (mark +
     ; "Media Player"); the user opens media via the in-app picker (Open / Ctrl+O).
-    CreateShortCut "$SMPROGRAMS\DisplayXR\Media Player Pro.lnk" \
+    CreateShortCut "$SMPROGRAMS\DisplayXR\DXR Media Player Pro.lnk" \
         "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" "" \
         "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" 0
     ; The same app with a 10-bit panel atlas (#143; runtime 2.53+ / Leia plug-in 2.17+).
     ; A second shortcut, not the default, until the hardware validation pass (#142).
-    CreateShortCut "$SMPROGRAMS\DisplayXR\Media Player Pro (10-bit).lnk"         "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" "--10bit"         "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" 0
+    CreateShortCut "$SMPROGRAMS\DisplayXR\DXR Media Player Pro (10-bit).lnk"         "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" "--10bit"         "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" 0
+    ; Desktop shortcut (the main one, not the 10-bit variant). All-users context, so it
+    ; lands on the Public desktop (matches the HKLM install and the Start-menu entries).
+    CreateShortCut "$DESKTOP\DXR Media Player Pro.lnk" \
+        "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" "" \
+        "$INSTDIR\mediaplayer_pro_handle_vk_win.exe" 0
 SectionEnd
 
 ;--------------------------------
@@ -392,8 +409,13 @@ Section "Uninstall"
     RMDir "$INSTDIR"
     RMDir "$PROGRAMFILES64\DisplayXR\Apps"
 
+    ; Start-menu + desktop shortcuts (current names and the pre-rename names).
+    Delete "$SMPROGRAMS\DisplayXR\DXR Media Player Pro.lnk"
+    Delete "$SMPROGRAMS\DisplayXR\DXR Media Player Pro (10-bit).lnk"
     Delete "$SMPROGRAMS\DisplayXR\Media Player Pro.lnk"
     Delete "$SMPROGRAMS\DisplayXR\Media Player Pro (10-bit).lnk"
+    Delete "$DESKTOP\DXR Media Player Pro.lnk"
+    Delete "$DESKTOP\Media Player Pro.lnk"
     ; Don't RMDir $SMPROGRAMS\DisplayXR — the runtime's own shortcuts may live there.
 
     DeleteRegKey HKLM "Software\DisplayXR\Apps\MediaPlayerPro"
@@ -405,9 +427,9 @@ SectionEnd
 ; Version metadata
 
 VIProductVersion "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}.0"
-VIAddVersionKey "ProductName" "DisplayXR Media Player Pro"
+VIAddVersionKey "ProductName" "DXR Media Player Pro"
 VIAddVersionKey "CompanyName" "DisplayXR"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 DisplayXR"
-VIAddVersionKey "FileDescription" "DisplayXR Media Player Pro Installer"
+VIAddVersionKey "FileDescription" "DXR Media Player Pro Installer"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"

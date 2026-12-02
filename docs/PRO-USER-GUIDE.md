@@ -236,7 +236,7 @@ It requires DisplayXR runtime 2.53 or newer and the Leia plug-in 2.17 or newer; 
 use it with older versions (the player logs a warning at start-up when the runtime is
 older). It only applies when the player runs on its own: under the DisplayXR Shell the
 Shell composes the picture and `--10bit` has no effect. On Windows the installer
-adds a **Media Player Pro (10-bit)** shortcut that does the same. `--8bit` (or setting
+adds a **DXR Media Player Pro (10-bit)** shortcut that does the same. `--8bit` (or setting
 `MEDIAPLAYER_PRO_10BIT=0`) goes back to the default. Setting `MEDIAPLAYER_PRO_10BIT=1` in
 the environment turns it on without the flag.
 

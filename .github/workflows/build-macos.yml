@@ -7,7 +7,7 @@ name: Build macOS
 #
 # Media Player Pro (docs/PRO.md) is built (with OpenColorIO) and packaged on every
 # run too, so its .pkg is validated on every PR. Release tags are separate:
-#   v*      -> Stereo Media Player .pkg only (unchanged)
+#   v*      -> DXR Media Player .pkg only (unchanged)
 #   pro-v*  -> Media Player Pro .pkg only, attached to the SAME "Media Player Pro X.Y.Z"
 #              release build-windows.yml creates (identical name / prerelease /
 #              make_latest:false, so whichever job reaches softprops first creates it
@@ -248,6 +248,9 @@ jobs:
           if [ ! -f "$PAYLOAD" ]; then
             echo "::error::mediaplayer.pkg/Payload not found inside .pkg"; ls -la "$EXPAND_DIR/expand/" || true; exit 1
           fi
+          # DXR rename migration: the component must carry the preinstall that
+          # removes the pre-rename .app (installer/macos/scripts/preinstall).
+          [ -e "$(dirname "$PAYLOAD")/Scripts" ] || { echo "::error::preinstall Scripts missing from $(basename "$(dirname "$PAYLOAD")")"; exit 1; }
           gunzip -c "$PAYLOAD" | cpio -i -t > "$EXPAND_DIR/files" 2>/dev/null
 
           MISSING=0
@@ -256,8 +259,8 @@ jobs:
               echo "::error::$2 missing from .pkg payload (pattern: $1)"; MISSING=1
             fi
           }
-          APP='Applications/Stereo Media Player\.app/Contents'
-          assert_present "$APP/MacOS/Stereo Media Player" "launcher"
+          APP='Applications/DXR Media Player\.app/Contents'
+          assert_present "$APP/MacOS/DXR Media Player" "launcher"
           assert_present "$APP/Resources/mediaplayer_handle_vk_macos" "demo binary"
           assert_present "$APP/Resources/lib/libMoltenVK" "MoltenVK"
           assert_present "$APP/Resources/lib/libvulkan" "Vulkan loader"
@@ -279,7 +282,7 @@ jobs:
           # Every Mach-O in the shipped payload loads only bundle-relative paths (v1.14.2
           # shipped /opt/homebrew/lib + /tmp/openxr-install/lib rpaths ahead of the bundle).
           pkgutil --expand-full "$PKG" "$EXPAND_DIR/full"
-          bash installer/macos/check_bundle_paths.sh "$EXPAND_DIR/full/mediaplayer.pkg/Payload/Applications/Stereo Media Player.app"
+          bash installer/macos/check_bundle_paths.sh "$EXPAND_DIR/full/mediaplayer.pkg/Payload/Applications/DXR Media Player.app"
 
       - name: Assert Pro .pkg payload (regression guard)
         if: needs.DetectChanges.outputs.docs_only != 'true'
@@ -296,9 +299,12 @@ jobs:
           if [ ! -f "$PAYLOAD" ]; then
             echo "::error::mediaplayer_pro.pkg/Payload not found inside .pkg"; ls -la "$EXPAND_DIR/expand/" || true; exit 1
           fi
-          # Own component id, so it installs alongside the Stereo Media Player.
+          # Own component id, so it installs alongside DXR Media Player.
           grep -q 'identifier="com.displayxr.mediaplayer.pro"' "$EXPAND_DIR/expand/mediaplayer_pro.pkg/PackageInfo" \
             || { echo "::error::Pro component identifier is not com.displayxr.mediaplayer.pro"; exit 1; }
+          # DXR rename migration: the component must carry the preinstall that
+          # removes the pre-rename .app (installer/macos/scripts/preinstall).
+          [ -e "$(dirname "$PAYLOAD")/Scripts" ] || { echo "::error::preinstall Scripts missing from $(basename "$(dirname "$PAYLOAD")")"; exit 1; }
           gunzip -c "$PAYLOAD" | cpio -i -t > "$EXPAND_DIR/files" 2>/dev/null
 
           MISSING=0
@@ -307,8 +313,8 @@ jobs:
               echo "::error::$2 missing from Pro .pkg payload (pattern: $1)"; MISSING=1
             fi
           }
-          APP='Applications/Media Player Pro\.app/Contents'
-          assert_present "$APP/MacOS/Media Player Pro" "launcher"
+          APP='Applications/DXR Media Player Pro\.app/Contents'
+          assert_present "$APP/MacOS/DXR Media Player Pro" "launcher"
           assert_present "$APP/Resources/mediaplayer_pro_handle_vk_macos" "Pro binary"
           assert_present "$APP/Resources/lib/libMoltenVK" "MoltenVK"
           assert_present "$APP/Resources/lib/libvulkan" "Vulkan loader"
@@ -328,13 +334,13 @@ jobs:
           fi
           grep -q "$APP/Resources/lib/libavcodec\.62\.dylib" "$EXPAND_DIR/files" \
             || { echo "::error::libavcodec.62.dylib (the pinned slim FFmpeg 8.x) missing"; MISSING=1; }
-          if grep -q 'Stereo Media Player\.app' "$EXPAND_DIR/files"; then
-            echo "::error::Pro .pkg carries the Stereo Media Player app"; MISSING=1
+          if grep -q 'DXR Media Player\.app' "$EXPAND_DIR/files"; then
+            echo "::error::Pro .pkg carries the DXR Media Player app"; MISSING=1
           fi
           if [ "$MISSING" -ne 0 ]; then echo "Payload listing:"; cat "$EXPAND_DIR/files"; exit 1; fi
-          echo "PASS: Pro .pkg payload contains Media Player Pro.app + MoltenVK/Vulkan/OpenXR + FFmpeg + OpenColorIO dylibs + manifest/icons."
+          echo "PASS: Pro .pkg payload contains DXR Media Player Pro.app + MoltenVK/Vulkan/OpenXR + FFmpeg + OpenColorIO dylibs + manifest/icons."
           pkgutil --expand-full "$PKG" "$EXPAND_DIR/full"
-          bash installer/macos/check_bundle_paths.sh "$EXPAND_DIR/full/mediaplayer_pro.pkg/Payload/Applications/Media Player Pro.app"
+          bash installer/macos/check_bundle_paths.sh "$EXPAND_DIR/full/mediaplayer_pro.pkg/Payload/Applications/DXR Media Player Pro.app"
 
       - name: Sign, notarize and staple the .pkg (#280)
         if: needs.DetectChanges.outputs.docs_only != 'true' && steps.keychain.outputs.sign == 'true'
