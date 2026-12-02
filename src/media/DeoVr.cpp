@@ -41,6 +41,20 @@ bool IsAbsolute(const std::string& ref) {
     return ref.rfind("\\\\", 0) == 0;                                            // \\server\share
 }
 
+bool IsHttp(const std::string& s) { return StartsWithNoCase(s, "http://") || StartsWithNoCase(s, "https://"); }
+
+// `ref` resolved against `base`, or "" when a library fetched from the web points off the web.
+// A remote library is untrusted: it may only name http(s) URLs. Otherwise it could open a
+// local file, an FFmpeg pseudo-protocol (file:, concat:, subfile:) or, on Windows, a UNC
+// path (\\host\share\x.mp4), whose SMB connection hands the host the user's NTLM hash.
+// A local library (the user's own file) may name anything.
+std::string SafeRef(const std::string& base, const std::string& ref) {
+    if (ref.empty()) return "";
+    const std::string r = ResolveRef(base, ref);
+    if (IsHttp(base) && !IsHttp(r)) return "";
+    return r;
+}
+
 std::string Str(const nlohmann::json& o, const char* key) {
     auto it = o.find(key);
     return (it != o.end() && it->is_string()) ? it->get<std::string>() : std::string();
@@ -62,7 +76,8 @@ double Num(const nlohmann::json& o, const char* key) {
 // The encoding for this display: the tallest source <= maxHeight, else the shortest one.
 // Encodings are tried in order, so a library listing h265 before h264 keeps that preference
 // at equal height.
-bool PickSource(const nlohmann::json& encodings, int maxHeight, std::string& url, int& height) {
+bool PickSource(const nlohmann::json& encodings, const std::string& base, int maxHeight, std::string& url,
+                int& height) {
     if (!encodings.is_array()) return false;
     std::string bestUrl, lowUrl;
     int best = -1, low = 0x7fffffff;
@@ -72,7 +87,7 @@ bool PickSource(const nlohmann::json& encodings, int maxHeight, std::string& url
         if (vs == enc.end() || !vs->is_array()) continue;
         for (const auto& src : *vs) {
             if (!src.is_object()) continue;
-            const std::string u = Str(src, "url");
+            const std::string u = SafeRef(base, Str(src, "url"));
             if (u.empty()) continue;
             int h = (int)Num(src, "resolution");
             if (h <= 0) h = (int)Num(src, "height");
@@ -98,13 +113,13 @@ void ReadVideo(const nlohmann::json& v, const std::string& base, int maxHeight, 
     it.lengthSeconds = Num(v, "videoLength");
     std::string url;
     int h = 0;
-    if (PickSource(v.value("encodings", nlohmann::json()), maxHeight, url, h)) {
-        it.url = ResolveRef(base, url);
+    if (PickSource(v.value("encodings", nlohmann::json()), base, maxHeight, url, h)) {
+        it.url = url;
         it.pickedHeight = h;
-    } else if (!Str(v, "path").empty()) {
-        it.url = ResolveRef(base, Str(v, "path"));
-    } else if (!Str(v, "video_url").empty()) {
-        it.jsonUrl = ResolveRef(base, Str(v, "video_url"));
+    } else if (!SafeRef(base, Str(v, "path")).empty()) {
+        it.url = SafeRef(base, Str(v, "path"));
+    } else if (!SafeRef(base, Str(v, "video_url")).empty()) {
+        it.jsonUrl = SafeRef(base, Str(v, "video_url"));
     }
     const std::string st = Str(v, "screenType");
     float fov = 0.0f;

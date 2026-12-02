@@ -73,7 +73,8 @@ std::string ToFetchUrl(const std::string& s);
 // Absolute URLs and Windows / POSIX absolute paths are returned unchanged.
 std::string ResolveRef(const std::string& base, const std::string& ref);
 
-// Parse a library or a single video. `maxHeight` caps the encoding picked (the decoder's or
+// Parse a library or a single video. A library fetched over http(s) may only name http(s)
+// URLs: any other entry (a local or UNC path, another scheme) is dropped. `maxHeight` caps the encoding picked (the decoder's or
 // the display's limit; 0 = no cap): the tallest source <= maxHeight wins, else the shortest.
 // `baseUrl` resolves relative URLs.
 Result Parse(const std::string& jsonText, const std::string& baseUrl, int maxHeight);
