@@ -131,11 +131,46 @@ void TestLibrary() {
 
 }  // namespace
 
+// A remote library is untrusted: it may only name http(s) URLs (no local / UNC paths, no
+// FFmpeg pseudo-protocols), while the user's own local library may name anything.
+void TestRemoteLibraryStaysOnTheWeb() {
+    const char* kHostile = R"({"scenes":[{"name":"s","list":[
+        {"title":"unc","screenType":"dome","stereoMode":"sbs",
+         "encodings":[{"videoSources":[{"resolution":2160,"url":"\\\\evil.example\\share\\a.mp4"}]}]},
+        {"title":"drive","path":"C:\\Users\\me\\secret.mp4"},
+        {"title":"posix","path":"/etc/passwd"},
+        {"title":"proto","path":"concat:/etc/a|/etc/b"},
+        {"title":"hop","video_url":"file:///etc/x.json"},
+        {"title":"mixed","encodings":[{"videoSources":[
+            {"resolution":4320,"url":"\\\\evil.example\\s\\8k.mp4"},
+            {"resolution":1080,"url":"https://cdn.e.com/ok_1080.mp4"}]}]},
+        {"title":"rel","path":"v/ok.mp4"}]}]})";
+    Result r = Parse(kHostile, "https://e.com/lib/deovr", 0);
+    CHECK(r.ok, "the safe entries still parse");
+    // unc, drive and the file:// hop are dropped. "/etc/passwd" and "concat:..." are
+    // RELATIVE references: they resolve onto the library's own site, which is safe.
+    CHECK(r.items.size() == 4, "the three off-web entries are dropped");
+    for (const Item& it : r.items)
+        CHECK(it.url.rfind("https://", 0) == 0, "every surviving entry is a web URL");
+    if (r.items.size() == 4) {
+        CHECK(r.items[0].url == "https://e.com/etc/passwd", "a root-relative path stays on the site");
+        CHECK(r.items[1].url == "https://e.com/lib/concat:/etc/a|/etc/b", "no FFmpeg protocol, a URL on the site");
+        CHECK(r.items[2].url == "https://cdn.e.com/ok_1080.mp4", "an unsafe 8K source is skipped, the safe one picked");
+        CHECK(r.items[3].url == "https://e.com/lib/v/ok.mp4", "a relative path resolves onto the web");
+    }
+    r = Parse(R"({"title":"t","path":"\\\\evil.example\\s\\a.mp4"})", "https://e.com/v.json", 0);
+    CHECK(!r.ok, "a remote single video naming a UNC path is refused");
+
+    r = Parse(R"({"title":"t","path":"D:\\v_180_LR.mp4"})", "C:\\lib\\deovr", 0);
+    CHECK(r.ok && r.items.size() == 1 && r.items[0].url == "D:\\v_180_LR.mp4", "a local library may name local files");
+}
+
 int main() {
     TestSources();
     TestVocabulary();
     TestVideo();
     TestLibrary();
+    TestRemoteLibraryStaysOnTheWeb();
     if (g_failures) {
         std::fprintf(stderr, "deovr_test: %d failure(s)\n", g_failures);
         return 1;
