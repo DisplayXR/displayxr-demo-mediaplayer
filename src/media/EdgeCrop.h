@@ -13,8 +13,8 @@
 // past the cap both eyes are clipped to the span they share (Common), so what is left
 // over is black on the glass in both eyes, never a strip seen by one eye.
 //
-// The same rule as the DXR Camera's Review (displayxr-camera src/view_math.h, "The
-// common window"), so the two apps show a reconverged picture the same way.
+// The same rule as the DXR Camera's Review ("the common window"), so the two apps show
+// a reconverged picture the same way.
 // Display only: files and captures of the source are untouched.
 
 #pragma once

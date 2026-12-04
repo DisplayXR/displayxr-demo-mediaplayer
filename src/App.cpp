@@ -3635,10 +3635,33 @@ std::string App::VrViewJson() const {
 // --- Auto-convergence (#92) ----------------------------------------------------------
 
 void App::SetAutoConv(bool on, const char* why) {
+    // A on a DisplayXR Camera file whose own convergence is on screen is an explicit
+    // "re-measure" (#304): auto-conv measures it, seeded from the file's value. With A already
+    // on (carried over from another file, standing aside here), the press re-measures rather
+    // than turning A off. A LIF keeps its rule. Not for the launch flag: that is no press.
+    if (std::strcmp(why, "launch") != 0 && !dxrRemeasure_ && FileConvergenceWins() && !mediaHasBakedConv_ &&
+        (on || autoConvEnabled_)) {
+        dxrRemeasure_ = true;
+        if (autoConvEnabled_) autoConvEnabled_ = false;  // restart the measurement below
+        on = true;
+    } else if (!on && dxrRemeasure_) {
+        // A off: hand the picture back to the file's value once the measurement is dropped.
+        const bool was = autoConvEnabled_;
+        autoConvEnabled_ = false;
+        dxrRemeasure_ = false;
+        autoConvCtl_.Reset();
+        autoConvergence_ = 0.0f;
+        if (was) {
+            LOG_INFO("auto-conv OFF (%s): the camera file's own convergence again", why);
+            ShowToast("Auto-convergence off: convergence as shot");
+        }
+        return;
+    }
     if (on == autoConvEnabled_) return;
     // A still's applied estimate (#180) is what A measures on it: hand the value over both
-    // ways, so A on / off neither drops to 0 nor stacks the two.
-    const float handover = MediaAutoShift();
+    // ways, so A on / off neither drops to 0 nor stacks the two. A file whose own
+    // convergence wins keeps showing it with A on, so there is nothing to hand over.
+    const float handover = AutoConvApplies() ? MediaAutoShift() : 0.0f;
     autoConvEnabled_ = on;
     if (!on && MediaAutoShift() != 0.0f) {
         autoConvCtl_.Reset();
@@ -3684,7 +3707,15 @@ void App::SetAutoConvFocus(float u, float v) {
 
 bool App::AutoConvApplies() const {
     if (!hasMedia_ || isLogo_ || !packing::IsPacked(layout_)) return false;
-    return LiveSource() || !mediaHasBakedConv_;
+    return !FileConvergenceWins();
+}
+
+bool App::FileConvergenceWins() const {
+    // A LIF's baked convergence and a DisplayXR Camera file's own (still or clip) win
+    // over auto-conv: it stands aside, as the HUD says (DxrStereo.h).
+    return dxrfile::FileConvergenceWins(LiveSource(), mediaHasBakedConv_,
+                                        mediaConvFromFile_ && mediaAutoConvAvailable_,
+                                        layout_ == StereoLayout::SbsFull, dxrRemeasure_);
 }
 
 bool App::MediaAutoShiftOn() const {
@@ -3845,6 +3876,7 @@ void App::AutoConvNewPicture(bool newMedia) {
     mediaHasBakedConv_ = false;
     mediaAutoConvOn_ = true;
     mediaConvFromFile_ = false;  // the loader that follows says when it is the file's own
+    dxrRemeasure_ = false;       // a re-measure (A) is per file
 }
 
 void App::KeepStillForAutoConv(const uint8_t* rgba, int w, int h) {
@@ -3904,10 +3936,10 @@ std::string App::AutoConvHudText() const {
     if (!autoConvEnabled_) {
         std::snprintf(t, sizeof(t), "autoconv OFF");
     } else if (!AutoConvApplies()) {
-        // On, but nothing to measure: mono / Dual, or a LIF whose own convergence wins.
+        // On, but nothing to measure: mono / Dual, or a file whose own convergence wins.
+        const bool fileWins = hasMedia_ && packing::IsPacked(layout_) && FileConvergenceWins();
         std::snprintf(t, sizeof(t), "autoconv ON  idle (%s)",
-                      hasMedia_ && packing::IsPacked(layout_) && mediaHasBakedConv_ ? "LIF convergence"
-                                                                                    : "not stereo");
+                      !fileWins ? "not stereo" : mediaHasBakedConv_ ? "LIF convergence" : "file convergence, A re-measures");
     } else {
         std::snprintf(t, sizeof(t), "autoconv ON %s  d=%+.1f%%  conv=%+.1f%%  ncc %.2f  %.1f ms",
                       autoconv::PolicyName(autoConvPolicy_), autoConvLast_.disparityFrac * 100.0f,
@@ -4726,6 +4758,7 @@ std::string App::DispatchAgentTool(const std::string& tool, const std::string& a
         const autoconv::Result& l = autoConvLast_;
         o["auto_conv_enabled"] = autoConvEnabled_;
         o["auto_conv_active"] = autoConvEnabled_ && AutoConvApplies();  // something to measure
+        o["auto_conv_file_wins"] = hasMedia_ && FileConvergenceWins();  // the file's own convergence is kept
         o["auto_conv_policy"] = autoconv::PolicyName(autoConvPolicy_);
         o["auto_conv_value"] = autoConvergence_;  // applied per-eye shift, fraction of eye width
         o["media_auto_conv"] = MediaAutoShift();  // the loader's estimate as applied (#180)

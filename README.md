@@ -261,6 +261,18 @@ What it does with each source:
 - **A LIF that carries its own convergence keeps it**: auto-conv stands aside (the HUD
   says `idle (LIF convergence)`) and is never stacked on the baked shift. A LIF without
   one is measured like an MPO.
+- **A DisplayXR Camera file keeps its own convergence the same way**: an MPF still or
+  `*_sbs.jpg` with `dxr:Convergence`, or a `*_sbs.mp4` with the static value and/or the
+  per-frame `mett` track, is shown at the camera's suggested plane, frame by frame for a
+  clip. Auto-conv stands aside on it (HUD `idle (file convergence, A re-measures)`): it
+  neither re-measures on load nor overrides the track during playback, even with `A` left
+  on from another file. **Pressing `A` on the file is an explicit re-measure**: auto-conv
+  then measures it, seeded from the file's value, until `A` is turned off (back to the
+  file's value) or another file opens. (A LIF differs: `A` stands aside on it.) `0` /
+  `Backspace` still turn the file's value off / back on ("Convergence as shot"). With a
+  layout other than full SBS pinned the file's value is not applied, and auto-conv
+  measures as for any other file. A camera file without `dxr:Convergence` is measured
+  like an MPO.
 - **Not measured**: mono, the `Dual` two-track layout (this player decodes the first
   track only, so the second eye is not there to compare), a "Convert to 3D" picture,
   and zero-copy (`MEDIAPLAYER_ZEROCOPY=1`, Windows) frames, which carry no CPU pixels.
@@ -474,6 +486,7 @@ Set `MEDIAPLAYER_LOG_DEBUG=1` for verbose logs.
 | Type | Formats | Notes |
 |---|---|---|
 | Images | SBS JPG/PNG/GIF/BMP, LIF, MPO, HEIC | layout from filename / container / content, else 2D; a GIF shows its first frame |
+| DisplayXR Camera files | MPF stereo `.jpg`, `*_sbs.jpg`, `*_sbs.mp4` (DisplayXR stereo media format v1) | layout from the file's `dxr:` XMP; opens at the file's own convergence (`dxr:Convergence`, per-frame `mett` track for clips), which wins over auto-convergence like a LIF's. Desktop and Android |
 | Phone spatial capture | stereo HEIC photos, MV-HEVC video (`.mov` / `.mp4`), as written by Apple spatial capture and the Samsung Galaxy "3D Capture" mode | detected automatically, no conversion: both views are composed side by side (HUD: `MV-HEVC` / `stereo HEIC`). Eye order from the file: the HEIF `ster` group, the MV-HEVC eye tags, else base view = left. A HEIC with no stereo group shows its primary image flat. Desktop, FFmpeg 7.1+ (the shipped builds); MV-HEVC decodes in software. Not on Android yet |
 | Video | SBS H.264 / H.265 / AV1 / VP8 / VP9 / MPEG-4 (MP4/MKV/MOV/M4V/WEBM/3GP) | hardware decode via FFmpeg, CPU fallback; `AVStereo3D` side data honoured incl. eye order |
 | 2D (mono) stills, video, live | anything above that is mono, or pinned Mono with `L` | optional **Convert to 3D** (Shift+L / top-bar toggle / MCP `set_convert_3d`): the runtime's `XR_DXR_lift` `VIEWS_MONO` task returns a side-by-side pair that replaces the picture. Off on every load. Hidden when the runtime has no `XR_DXR_lift`; greyed with the reason when the task cannot serve this session |

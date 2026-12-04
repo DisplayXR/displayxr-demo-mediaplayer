@@ -298,6 +298,7 @@ private:
     // convergence. Mono, Dual (this leg decodes its first track only), the idle logo and a
     // bound "Convert to 3D" picture (layout_ stays Mono) never measure.
     bool AutoConvApplies() const;
+    bool FileConvergenceWins() const;  // the file's own convergence: auto-conv stands aside
     // The estimate's shift as applied now: only on the composed pair it measured (signed for
     // the eye order on screen), and 0 while A measures the same picture itself.
     float MediaAutoShift() const;
@@ -485,6 +486,7 @@ private:
     float mediaAutoConvergence_ = 0.0f;
     bool mediaAutoConvOn_ = true;
     bool mediaConvFromFile_ = false;          // mediaAutoConvergence_ is the file's own suggestion
+    bool dxrRemeasure_ = false;               // A pressed on this camera file: auto-conv re-measures it
     dxrfile::ConvergenceCurve dxrClipCurve_;      // a camera clip's per-frame convergence (may be empty)
 
     // The shared, platform-neutral UI state (scrubber drag machine, auto-hide fade,
@@ -630,7 +632,7 @@ private:
     double autoConvSnapUntilMs_ = -1e9;  // a seek's settle window: submissions in it snap
     uint64_t autoConvSnapLastTag_ = 0;   // the last submission made inside that window
     uint64_t autoConvMedia_ = 0;       // bumped per file load
-    bool mediaHasBakedConv_ = false;   // a LIF with its own convergence: auto-conv stands aside
+    bool mediaHasBakedConv_ = false;   // a LIF with its own convergence (FileConvergenceWins)
     const FrameRing::Frame* autoConvHeldFrame_ = nullptr;  // video_'s frame on screen (consumer slot)
     std::vector<uint8_t> autoConvStill_;  // a still's luma (<= 1920 wide), kept at load
     int autoConvStillW_ = 0, autoConvStillH_ = 0;
