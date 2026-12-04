@@ -307,8 +307,25 @@ void TestVideo() {
 
 }  // namespace
 
+// #293 follow-up: a camera file's own convergence wins over auto-convergence, the way a
+// LIF's baked convergence does; every other file is measured as before.
+void TestFileConvergenceWins() {
+    std::printf("decision: the file's convergence wins over auto-convergence\n");
+    using mp::dxrfile::FileConvergenceWins;
+    CHECK(FileConvergenceWins(false, false, true, true), "a camera file on screen: its convergence wins");
+    CHECK(FileConvergenceWins(false, true, false, false), "a LIF with baked convergence: unchanged, it wins");
+    CHECK(FileConvergenceWins(false, true, false, true), "a LIF with baked convergence, any layout");
+    CHECK(!FileConvergenceWins(false, false, false, true), "a file without dxr metadata: auto-conv measures");
+    CHECK(!FileConvergenceWins(false, false, false, false), "a plain file, another layout: auto-conv measures");
+    CHECK(!FileConvergenceWins(false, false, true, false),
+          "a camera file with another layout pinned: its shift is not shown, auto-conv measures");
+    CHECK(!FileConvergenceWins(true, false, true, true), "a live source always measures");
+    CHECK(!FileConvergenceWins(true, true, false, false), "a live source always measures (LIF flag stale)");
+}
+
 int main() {
     TestSign();
+    TestFileConvergenceWins();
     TestMpfStill();
     TestSbsStill();
     TestCurve();

@@ -38,6 +38,22 @@ namespace mp::dxrfile {
 // shift. The only place the sign is converted.
 inline float ShiftForDisparity(float d) { return -0.5f * d; }
 
+// Whether a file's own convergence wins over auto-convergence (#92): auto-conv then
+// stands aside (never measures, never re-seeds, never stacks), even with A on. The rule a
+// LIF's baked convergence has always had, applied to a DisplayXR Camera file too:
+//   * lifBaked:     a LIF that carries a convergence of its own;
+//   * dxrFileConv:  a camera file's dxr:Convergence or per-frame track is the starting
+//                   shift (still or clip);
+//   * dxrApplied:   that shift is actually on screen. It is applied to the full
+//                   side-by-side picture only; with another layout pinned it is not,
+//                   and auto-conv measures as for any other file. `0` (convergence
+//                   reset) does not hand the picture to auto-conv, as on a LIF.
+// A live source has no file, so auto-conv always applies there.
+inline bool FileConvergenceWins(bool liveSource, bool lifBaked, bool dxrFileConv, bool dxrApplied) {
+    if (liveSource) return false;
+    return lifBaked || (dxrFileConv && dxrApplied);
+}
+
 struct StillInfo {
     bool ours = false;            // the XMP carries dxr:Version
     bool pair = false;            // dxr:Layout = mpf-pair (two views in an MPF file)
