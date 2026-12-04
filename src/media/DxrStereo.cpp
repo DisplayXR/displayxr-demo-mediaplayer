@@ -112,4 +112,14 @@ float ConvergenceCurve::ShiftAt(int64_t ptsUs, float fallback) const {
     return lo->shift + (hi->shift - lo->shift) * t;
 }
 
+void ConvergenceCurve::Range(float& lo, float& hi) const {
+    lo = hi = 0.0f;
+    if (points_.empty()) return;
+    lo = hi = points_.front().shift;
+    for (const Point& q : points_) {
+        lo = std::min(lo, q.shift);
+        hi = std::max(hi, q.shift);
+    }
+}
+
 }  // namespace mp::dxrfile

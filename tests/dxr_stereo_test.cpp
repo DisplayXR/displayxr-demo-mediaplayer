@@ -247,6 +247,12 @@ void TestCurve() {
     CHECK(add(300000, true, 0.10f, /*cut=*/true), "a scene cut");
     CHECK(Near(c.ShiftAt(250000, 9.f), -0.03f), "no interpolation into a cut: the old shot holds");
     CHECK(Near(c.ShiftAt(300000, 9.f), -0.05f), "the cut frame has its own value");
+    float lo = 9.f, hi = 9.f;
+    c.Range(lo, hi);
+    CHECK(Near(lo, -0.05f) && Near(hi, -0.01f), "Range: every value ShiftAt can return");
+    mp::dxrfile::ConvergenceCurve none;
+    none.Range(lo, hi);
+    CHECK(lo == 0.0f && hi == 0.0f, "Range of an empty curve: 0, 0");
     // A shorter-than-32-byte sample is not a sample.
     const auto s = FrameSample(true, 0.01f);
     CHECK(!c.Add(400000, s.data(), 31), "a 31-byte sample is refused");

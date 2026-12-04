@@ -80,6 +80,9 @@ public:
     // The player's per-eye shift at `ptsUs`; `fallback` when the curve is empty. Before
     // the first sample / after the last it holds the first / last value.
     float ShiftAt(int64_t ptsUs, float fallback) const;
+    // The smallest and largest shift ShiftAt can return (0, 0 when empty): it only
+    // interpolates between samples or holds one.
+    void Range(float& lo, float& hi) const;
     void Clear() { points_.clear(); }
 
 private:

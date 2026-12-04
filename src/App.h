@@ -301,6 +301,7 @@ private:
     // The estimate's shift as applied now: only on the composed pair it measured (signed for
     // the eye order on screen), and 0 while A measures the same picture itself.
     float MediaAutoShift() const;
+    bool MediaAutoShiftOn() const;  // the file's own convergence is applied (MediaAutoShift)
     void TickAutoConv();
     std::string AutoConvHudText() const;
 
@@ -607,6 +608,7 @@ private:
     autoconv::SubjectPolicy autoConvPolicy_ = autoconv::SubjectPolicy::Nearest;
     bool autoConvHasFocus_ = false;
     float autoConvFocus_[2] = {0.5f, 0.5f};
+    float edgeCrop_ = 0.0f;  // the common window's enlargement last drawn, w of 1 / (1 - w) (media/EdgeCrop.h)
     float autoConvergence_ = 0.0f;
     autoconv::AutoConvergenceWorker autoConvWorker_;
     autoconv::AutoConvergenceController autoConvCtl_;
