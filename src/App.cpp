@@ -2753,8 +2753,11 @@ void App::ApplyLayout(const MediaInfo& info) {
     // Convert to 3D, which all set userModeChoice_; MEDIAPLAYER_START_MODE pins it too):
     // stereo content on a flat panel asks for the first 3D mode. The base player also takes
     // a 2D picture or video to the flat mode: a 2D photo opened from the browser went 3D,
-    // because the idle screen's borrow handed the panel's 3D start mode back (#252). Pro, a
-    // monitoring station, leaves a mono file in whatever mode the panel is in.
+    // because the idle screen's borrow handed the panel's 3D start mode back (#252). Pro does
+    // the same until the operator picks a mode: a mono file shown in a 3D mode is the same
+    // picture to both eyes through the lens, so it opened looking flat AND soft. Once the
+    // operator has chosen (V, Mode, Convert), Pro is a monitoring station and keeps that mode
+    // for every file, mono or not.
     if (!isLogo_ && !userModeChoice_ && startMode_ < 0) {
         // The mode the panel is in, or is about to be in.
         const int32_t target = pendingModeRequest_ >= 0 ? pendingModeRequest_ : (int32_t)xr_.CurrentModeIndex();
@@ -2769,6 +2772,9 @@ void App::ApplyLayout(const MediaInfo& info) {
         else if (stereo && !targetFlat && stickFlat_) want = flat;
         else if (!stereo && !targetFlat &&
                  !(stickConvert_ && lift_.GetAvailability() == lift::Availability::Enabled)) want = flat;
+#else
+        // No 2D/3D switch in Pro, so no kept choice: a mono file opens in the flat mode.
+        else if (!stereo && !targetFlat) want = flat;
 #endif
         if (want >= 0 && want != target) {
             pendingModeRequest_ = want;
