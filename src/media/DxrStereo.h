@@ -48,10 +48,14 @@ inline float ShiftForDisparity(float d) { return -0.5f * d; }
 //                   side-by-side picture only; with another layout pinned it is not,
 //                   and auto-conv measures as for any other file. `0` (convergence
 //                   reset) does not hand the picture to auto-conv, as on a LIF.
+//   * dxrRemeasure: the user pressed A on this camera file: an explicit "re-measure".
+//                   Auto-conv then measures it, seeded from the file's value, until A is
+//                   turned off or another file opens. A LIF keeps its rule (A stands aside).
 // A live source has no file, so auto-conv always applies there.
-inline bool FileConvergenceWins(bool liveSource, bool lifBaked, bool dxrFileConv, bool dxrApplied) {
+inline bool FileConvergenceWins(bool liveSource, bool lifBaked, bool dxrFileConv, bool dxrApplied,
+                                bool dxrRemeasure = false) {
     if (liveSource) return false;
-    return lifBaked || (dxrFileConv && dxrApplied);
+    return lifBaked || (dxrFileConv && dxrApplied && !dxrRemeasure);
 }
 
 struct StillInfo {

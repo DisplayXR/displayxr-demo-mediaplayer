@@ -486,6 +486,7 @@ private:
     float mediaAutoConvergence_ = 0.0f;
     bool mediaAutoConvOn_ = true;
     bool mediaConvFromFile_ = false;          // mediaAutoConvergence_ is the file's own suggestion
+    bool dxrRemeasure_ = false;               // A pressed on this camera file: auto-conv re-measures it
     dxrfile::ConvergenceCurve dxrClipCurve_;      // a camera clip's per-frame convergence (may be empty)
 
     // The shared, platform-neutral UI state (scrubber drag machine, auto-hide fade,

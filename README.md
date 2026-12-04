@@ -264,8 +264,11 @@ What it does with each source:
 - **A DisplayXR Camera file keeps its own convergence the same way**: an MPF still or
   `*_sbs.jpg` with `dxr:Convergence`, or a `*_sbs.mp4` with the static value and/or the
   per-frame `mett` track, is shown at the camera's suggested plane, frame by frame for a
-  clip. Auto-conv stands aside on it (HUD `idle (file convergence)`): it neither
-  re-measures on load nor overrides the track during playback, even with `A` on. `0` /
+  clip. Auto-conv stands aside on it (HUD `idle (file convergence, A re-measures)`): it
+  neither re-measures on load nor overrides the track during playback, even with `A` left
+  on from another file. **Pressing `A` on the file is an explicit re-measure**: auto-conv
+  then measures it, seeded from the file's value, until `A` is turned off (back to the
+  file's value) or another file opens. (A LIF differs: `A` stands aside on it.) `0` /
   `Backspace` still turn the file's value off / back on ("Convergence as shot"). With a
   layout other than full SBS pinned the file's value is not applied, and auto-conv
   measures as for any other file. A camera file without `dxr:Convergence` is measured

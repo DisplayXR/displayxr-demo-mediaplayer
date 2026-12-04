@@ -321,6 +321,8 @@ void TestFileConvergenceWins() {
           "a camera file with another layout pinned: its shift is not shown, auto-conv measures");
     CHECK(!FileConvergenceWins(true, false, true, true), "a live source always measures");
     CHECK(!FileConvergenceWins(true, true, false, false), "a live source always measures (LIF flag stale)");
+    CHECK(!FileConvergenceWins(false, false, true, true, true), "A pressed on a camera file: auto-conv re-measures it");
+    CHECK(FileConvergenceWins(false, true, false, true, true), "A pressed on a LIF: its baked convergence still wins");
 }
 
 int main() {
