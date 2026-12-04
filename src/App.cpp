@@ -7,6 +7,7 @@
 #include "platform/SingleInstance.h"
 #include "media/DxrStereo.h"
 #include "media/DxrVideoTrack.h"
+#include "media/EdgeCrop.h"
 #include "media/EyeAssign.h"
 #include "media/HeifLoader.h"
 #include "media/ImageDecoder.h"
@@ -886,8 +887,10 @@ int App::Run() {
             if (AutoConvApplies() && pw && ph && cw && ch) {  // live or a stereo file
                 const XrSession::ViewRect fit = TargetScaled(MatchMinRect({0, 0, cw, ch}, FitAspect()));
                 const float px = cx * (float)cw / (float)pw, py = cy * (float)ch / (float)ph;
-                const float u = (px - (float)fit.x) / (float)std::max(1u, fit.w);
-                const float v = (py - (float)fit.y) / (float)std::max(1u, fit.h);
+                // The edge crop shows the middle (1 - w) of the picture in that rect.
+                const float keep = 1.0f - edgeCrop_;
+                const float u = 0.5f + ((px - (float)fit.x) / (float)std::max(1u, fit.w) - 0.5f) * keep;
+                const float v = 0.5f + ((py - (float)fit.y) / (float)std::max(1u, fit.h) - 0.5f) * keep;
                 if (u >= 0.f && u <= 1.f && v >= 0.f && v <= 1.f) SetAutoConvFocus(u, v);
             }
             activity = true;
@@ -1471,16 +1474,75 @@ void App::RenderOneFrame() {
                 }
             }
 
+            // The common window (media/EdgeCrop.h): show only where BOTH eyes have picture.
+            // winX0..winX1 / winY0..winY1 = the unshifted picture clamped to the tile, the
+            // same tile-relative window for both eyes (so the letterbox stays symmetric).
+            // The picture and its shift are enlarged by Zoom(w) about the window's centre,
+            // and both eyes are clipped to the span they share, so a shift past what the
+            // capped w covers leaves black in both eyes, never a strip seen by one eye.
+            int32_t winX0[XrSession::kMaxViews], winX1[XrSession::kMaxViews];
+            int32_t winY0[XrSession::kMaxViews], winY1[XrSession::kMaxViews];
+            float edgeW = 0.0f;
+            {
+                // The largest per-eye shift this picture can show: a camera clip's whole
+                // per-frame track (one w for the clip, so the picture does not breathe as
+                // it plays), a live feed / stream a fixed allowance (auto-convergence moves
+                // all the time), a still exactly what it shows now (follows the slider).
+                float autoLo = autoShift, autoHi = autoShift;
+                if (isVideo_ && !dxrClipCurve_.Empty() && MediaAutoShiftOn()) {
+                    float lo = 0.0f, hi = 0.0f;
+                    dxrClipCurve_.Range(lo, hi);
+                    if (swapEyes_ != mediaEyeSwap_) {  // MediaAutoShift negates the curve
+                        const float nlo = -hi;
+                        hi = -lo;
+                        lo = nlo;
+                    }
+                    autoLo = std::min(autoShift, autoConvergence_ + lo);
+                    autoHi = std::max(autoShift, autoConvergence_ + hi);
+                }
+                const bool streaming = isLive_ || isStream_;
+                for (uint32_t v = 0; v < frame.viewCount; ++v) {
+                    const XrSession::ViewRect& cr = contentRects[v];
+                    const int32_t ux = rects[v].x + lbx;  // the unshifted picture's left edge
+                    winX0[v] = std::max(ux, rects[v].x);
+                    winX1[v] = std::min(ux + (int32_t)cr.w, rects[v].x + (int32_t)rects[v].w);
+                    winY0[v] = std::max(cr.y, rects[v].y);
+                    winY1[v] = std::min(cr.y + (int32_t)cr.h, rects[v].y + (int32_t)rects[v].h);
+                    if (VrActive() || winX1[v] <= winX0[v]) continue;
+                    const float base = convBase * (float)rects[v].w;
+                    const float shift = streaming
+                        ? std::fabs(base) + edgecrop::StreamShiftPx((float)cr.w)
+                        : std::max(std::fabs(base + autoLo * contentW), std::fabs(base + autoHi * contentW));
+                    edgeW = std::max(edgeW, edgecrop::CropFor((float)cr.w, (float)(winX1[v] - winX0[v]), shift));
+                }
+                const float z = edgecrop::Zoom(edgeW);
+                for (uint32_t v = 0; v < frame.viewCount && edgeW > 0.0f; ++v) {
+                    XrSession::ViewRect& cr = contentRects[v];
+                    const float cx = (float)(rects[v].x + lbx) + 0.5f * (float)cr.w;  // unshifted centre
+                    const float cy = (float)cr.y + 0.5f * (float)cr.h;
+                    cdx[v] = (int32_t)std::lround((float)cdx[v] * z);
+                    cr.w = (uint32_t)std::lround((float)cr.w * z);
+                    cr.h = (uint32_t)std::lround((float)cr.h * z);
+                    cr.x = (int32_t)std::lround(cx - 0.5f * (float)cr.w) + cdx[v];
+                    cr.y = (int32_t)std::lround(cy - 0.5f * (float)cr.h);
+                }
+            }
+            edgeCrop_ = edgeW;
+
 #if MEDIAPLAYER_PRO
             {
                 // The picture in window points (pointer mapping) and per-eye tile pixels (1:1).
                 uint32_t pw = 0, ph = 0;
                 window_.PointSize(pw, ph);
                 const float k = canvasW ? (float)pw / (float)canvasW : 1.0f;
-                proPicX_ = (float)viewFit.x * k;
-                proPicY_ = (float)viewFit.y * (canvasH ? (float)ph / (float)canvasH : 1.0f);
-                proPicW_ = (float)viewFit.w * k;
-                proPicH_ = (float)viewFit.h * (canvasH ? (float)ph / (float)canvasH : 1.0f);
+                // The edge crop enlarges the picture about its centre (pointer mapping
+                // follows; the window clips it back to the rect it had).
+                const float ky = canvasH ? (float)ph / (float)canvasH : 1.0f;
+                const float ez = edgecrop::Zoom(edgeW);
+                proPicW_ = (float)viewFit.w * k * ez;
+                proPicH_ = (float)viewFit.h * ky * ez;
+                proPicX_ = ((float)viewFit.x + 0.5f * (float)viewFit.w) * k - 0.5f * proPicW_;
+                proPicY_ = ((float)viewFit.y + 0.5f * (float)viewFit.h) * ky - 0.5f * proPicH_;
                 proTileContentW_ = (float)contentRects[0].w;
                 // Parallax is right x - left x and the shift is +left, -right: convergence
                 // moves the shown parallax by -2 x the shift, in % of the picture's width.
@@ -1490,61 +1552,26 @@ void App::RenderOneFrame() {
                         : 0.0f;
             }
 #endif
-            // Build the draw list: each eye's content quad (scissor = its tile), then
-            // mirror-fill ONLY the reconvergence de-occlusion strip (offset/2 wide) by
-            // reflecting this eye's own content across the exposed edge (reflect-101). Any
-            // match-min letterbox bar is left as-is (black). No second-view dependency.
+            // Build the draw list: each eye's content quad, clipped to the common window
+            // (above) intersected with the span both eyes share. Nothing is drawn where
+            // only one eye would have picture: that stays black in both.
             XrSession::ViewRect drawVp[XrSession::kMaxViews];
             XrSession::ViewRect drawClip[XrSession::kMaxViews];
             ViewUV drawUv[XrSession::kMaxViews];
             uint32_t n = 0;
+            int32_t maxShift = 0;
+            for (uint32_t v = 0; v < frame.viewCount; ++v) maxShift = std::max(maxShift, std::abs(cdx[v]));
             for (uint32_t v = 0; v < frame.viewCount; ++v) {
-                // Clip the content to a FIXED window (the unshifted match-min rect, clamped
-                // to the tile) — the same tile-relative region for both eyes. Convergence
-                // shifts the content *within* this window, so the letterbox stays symmetric
-                // (no region is content in one eye but black letterbox in the other); the
-                // exposed window edge is the offset/2 de-occlusion, mirror-filled below.
-                const int32_t wx0 = std::max(rects[v].x + lbx, rects[v].x);
-                const int32_t wy0 = std::max(contentRects[v].y, rects[v].y);
-                const int32_t wx1 = std::min(rects[v].x + lbx + (int32_t)contentRects[v].w,
-                                             rects[v].x + (int32_t)rects[v].w);
-                const int32_t wy1 = std::min(contentRects[v].y + (int32_t)contentRects[v].h,
-                                             rects[v].y + (int32_t)rects[v].h);
-                drawVp[n] = contentRects[v];
-                drawClip[n] = {wx0, wy0, (uint32_t)std::max(0, wx1 - wx0),
-                               (uint32_t)std::max(0, wy1 - wy0)};
-                drawUv[n] = uvs[v];
-                ++n;
-            }
-            for (uint32_t v = 0; v < frame.viewCount && n < XrSession::kMaxViews; ++v) {
-                if (cdx[v] == 0) continue;          // no convergence shift → no de-occlusion
                 const XrSession::ViewRect& cr = contentRects[v];
-                const XrSession::ViewRect& t = rects[v];
-                const int32_t cw = (int32_t)cr.w;
-                int32_t gx, gw, vpx;
-                if (cdx[v] > 0) {                   // content moved right → strip on its left edge
-                    gx = cr.x - cdx[v];             // [cr.x - offset/2, cr.x]
-                    gw = cdx[v];
-                    vpx = cr.x - cw;                // reflected quad sits left of cr.x
-                } else {                            // content moved left → strip on its right edge
-                    gx = cr.x + cw;                 // [cr.x+cw, cr.x+cw + offset/2]
-                    gw = -cdx[v];
-                    vpx = cr.x + cw;                // reflected quad sits right of the edge
-                }
-                // Clamp the strip to the tile so it never spills into the letterbox or the
-                // adjacent eye; when the content overflows the tile there's no strip to fill.
-                const int32_t gl = std::max(gx, t.x);
-                const int32_t gr = std::min(gx + gw, t.x + (int32_t)t.w);
-                if (gr <= gl) continue;
-                XrSession::ViewRect gap{gl, t.y, (uint32_t)(gr - gl), t.h};
-                XrSession::ViewRect fillVp{vpx, cr.y, cr.w, cr.h};
-                ViewUV mu{uvs[v].offX + uvs[v].scaleX, uvs[v].offY,
-                          -uvs[v].scaleX, uvs[v].scaleY};  // mirror across the exposed edge
-                mu.otherDX = uvs[v].otherDX;  // Pro QC views: same other-eye lookup
-                mu.otherDY = uvs[v].otherDY;
-                drawVp[n] = fillVp;
-                drawClip[n] = gap;
-                drawUv[n] = mu;
+                // The unshifted, enlarged picture less the largest shift either way.
+                const int32_t ux0 = cr.x - cdx[v] + maxShift;
+                const int32_t ux1 = cr.x - cdx[v] + (int32_t)cr.w - maxShift;
+                const int32_t wx0 = std::max(winX0[v], ux0);
+                const int32_t wx1 = std::min(winX1[v], ux1);
+                drawVp[n] = cr;
+                drawClip[n] = {wx0, winY0[v], (uint32_t)std::max(0, wx1 - wx0),
+                               (uint32_t)std::max(0, winY1[v] - winY0[v])};
+                drawUv[n] = uvs[v];
                 ++n;
             }
             renderer_.DrawViews(frame.imageIndex, drawVp, drawClip, drawUv, n);
@@ -3654,9 +3681,13 @@ bool App::AutoConvApplies() const {
     return LiveSource() || !mediaHasBakedConv_;
 }
 
+bool App::MediaAutoShiftOn() const {
+    if (!mediaAutoConvAvailable_ || !mediaAutoConvOn_ || layout_ != StereoLayout::SbsFull) return false;
+    return !(autoConvEnabled_ && AutoConvApplies());
+}
+
 float App::MediaAutoShift() const {
-    if (!mediaAutoConvAvailable_ || !mediaAutoConvOn_ || layout_ != StereoLayout::SbsFull) return 0.0f;
-    if (autoConvEnabled_ && AutoConvApplies()) return 0.0f;
+    if (!MediaAutoShiftOn()) return 0.0f;
     // A camera clip's per-frame convergence follows the frame on screen (already a shift).
     float v = mediaAutoConvergence_;
     if (isVideo_ && !dxrClipCurve_.Empty())

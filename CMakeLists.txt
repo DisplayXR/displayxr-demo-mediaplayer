@@ -873,6 +873,12 @@ if(MP_BUILD_TESTS)
     target_include_directories(tile_crop_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tile_crop COMMAND tile_crop_test)
 
+    # The common window (#edge crop): a reconverged picture shows only where both eyes
+    # have picture, enlarged up to kMax, never a strip seen by one eye. Pure.
+    add_executable(edge_crop_test tests/edge_crop_test.cpp)
+    target_include_directories(edge_crop_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME edge_crop COMMAND edge_crop_test)
+
     # Black bars off one picture, conservatively (a dark scene keeps its dark). Pure.
     add_executable(letterbox_test tests/letterbox_test.cpp src/media/Letterbox.cpp)
     target_include_directories(letterbox_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
