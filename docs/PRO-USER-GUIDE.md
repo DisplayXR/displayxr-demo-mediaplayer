@@ -80,9 +80,12 @@ pixel). Both eyes zoom together, so depth stays right.
 
 **Stereo**: **`X`** swaps the eyes, **`-`** / **`=`** shift the convergence (where the
 screen plane sits in the scene), **`0`** resets it, **`Backspace`** converges once
-automatically, **`A`** keeps converging automatically on a live source. **`V`** steps through
-the display's modes (2D, 3D, and any others the display offers); a chip names the new mode for
-about two seconds whenever it changes, and once at start-up.
+automatically, **`A`** keeps converging automatically on a live source. **`Ctrl+Shift+3`**
+switches the display between 2D and 3D, **`Ctrl+Shift+2`** / **`Ctrl+Shift+1`** go straight to
+2D / 3D (the same keys in every DisplayXR app; Control on macOS, never Cmd). A chip names the new
+mode for about two seconds whenever it changes, and once at start-up. **`V`** no longer switches:
+for one release it shows "2D/3D is now Ctrl+Shift+3". The bare **`1`**-**`9`** inspection views
+are unchanged.
 
 ### Channels and gamma
 
@@ -494,7 +497,7 @@ The panel switches (scopes, probe, overlays, pin) are not kept between runs.
 | `G`, `Shift+G` | grade bypass, display calibration bypass |
 | `X`, `-` / `=`, `0`, `Backspace`, `A` | swap eyes, convergence, reset, converge once, auto-converge |
 | `L`, `Shift+L` | stereo layout override, convert 2D to 3D |
-| `V` | next display mode (2D / 3D / others the display offers; a chip names it) |
+| `Ctrl+Shift+3`, `Ctrl+Shift+2` / `1` | 2D / 3D switch, go to 2D / 3D (a chip names the mode) |
 | `D`, `R`, `T` | depth overlay, rig history strip, timecode |
 | `N` | snapshot |
 | `J` | next live input |

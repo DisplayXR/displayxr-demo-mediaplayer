@@ -924,7 +924,7 @@ void BuildTransportUI(TransportState& s, const TransportActions& a) {
                 if (s.convertMenu) {
                     ImGui::Separator();
                     ImGui::BeginDisabled(!s.modeSwitchEnabled);
-                    if (ImGui::MenuItem("Convert to 3D", "V", s.mode3D)) Fire(a.Toggle3D ? a.Toggle3D : a.ToggleConvert);
+                    if (ImGui::MenuItem("Convert to 3D", "Ctrl+Shift+3", s.mode3D)) Fire(a.Toggle3D ? a.Toggle3D : a.ToggleConvert);
                     ImGui::EndDisabled();
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                         ImGui::SetTooltip("%s", s.modeSwitchTooltip.empty()

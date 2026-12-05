@@ -16,6 +16,8 @@
 // Desktop Linux: src/platform/WindowLinux.cpp.
 #pragma once
 
+#include "platform/ModeKeys.h"
+
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -121,8 +123,12 @@ public:
     // Pump SDL events; returns false when the user asked to quit (close / Esc).
     bool PumpEvents();
 
-    // True once per V keypress (cycle rendering mode). Clears the latch on read.
-    bool TakeCycleModeRequest();
+    // The last 2D/3D key since the previous call (platform/ModeKeys.h: Ctrl+Shift+3 / 2 / 1,
+    // or this release's bare-V hint); Pass if none. Clears the latch on read.
+    ModeKey TakeModeKey();
+    // The 2D/3D chord in effect (the runtime's setting once XR_DXR_display_info carries it).
+    void SetModeChord(const ModeChord& c) { modeChord_ = c; }
+    const ModeChord& GetModeChord() const { return modeChord_; }
     // True once per SHIFT+TAB (toggle HUD). Clears the latch on read.
     bool TakeToggleHudRequest();
 
@@ -232,10 +238,11 @@ private:
     uint32_t heldKeysym_ = 0;
     uint32_t heldMods_ = 0;
     int64_t heldNextNs_ = 0;
-    void HandleLinuxKey(uint32_t keysym, uint32_t mods, bool repeat, bool* quit);
+    void HandleLinuxKey(uint32_t keysym, uint32_t keycode, uint32_t mods, bool repeat, bool* quit);
 #endif
     bool osCursorHidden_ = false;   // SetOsCursorHidden(): the depth cursor replaces it
-    bool cycleModeRequested_ = false;
+    ModeKey modeKey_ = ModeKey::Pass;   // TakeModeKey()
+    ModeChord modeChord_;
     bool toggleHudRequested_ = false;
     int convergenceSteps_ = 0;
     int frameStepRequest_ = 0;

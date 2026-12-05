@@ -209,6 +209,21 @@ bool Window::PumpEvents() {
                 mouseActivity_ = true;  // wake the UI so the status change is seen
         }
         if (e.type == SDL_EVENT_KEY_DOWN && !keyboardCaptured_) {
+            // The 2D/3D keys first, and they swallow the key (ModeKeys.h): the physical digit
+            // (scancode, not keycode: Shift changes the keycode), exactly Ctrl+Shift. A held
+            // chord does not repeat.
+            {
+                const SDL_Scancode sc = e.key.scancode;
+                const int digit = sc == SDL_SCANCODE_1 ? 1 : sc == SDL_SCANCODE_2 ? 2 : sc == SDL_SCANCODE_3 ? 3 : 0;
+                const SDL_Keymod m = e.key.mod;
+                const ModeKey k = ClassifyModeKey(modeChord_, digit, e.key.key == SDLK_V, (m & SDL_KMOD_CTRL) != 0,
+                                                  (m & SDL_KMOD_SHIFT) != 0, (m & SDL_KMOD_ALT) != 0,
+                                                  (m & SDL_KMOD_GUI) != 0);
+                if (k != ModeKey::Pass) {
+                    if (!e.key.repeat) modeKey_ = k;
+                    continue;
+                }
+            }
             // Convergence nudges repeat while held; everything else is one-shot. The
             // convergence keys form the contiguous `0 - =` cluster: `=`/`-` nudge, `0` resets.
             const bool arrow = e.key.key == SDLK_LEFT || e.key.key == SDLK_RIGHT || e.key.key == SDLK_UP ||
@@ -238,7 +253,6 @@ bool Window::PumpEvents() {
                     else if (escapeQuits_) return false;
                     else if (fullscreen_) ToggleFullscreen();
                 }
-                if (e.key.key == SDLK_V) cycleModeRequested_ = true;
                 if (e.key.key == SDLK_TAB && (e.key.mod & SDL_KMOD_SHIFT)) toggleHudRequested_ = true;
                 if (e.key.key == SDLK_0) resetConvergenceRequested_ = true;
                 if (e.key.key == SDLK_BACKSPACE) autoConvergeRequested_ = true;
@@ -289,10 +303,10 @@ void Window::ToggleFullscreen() {
 }
 #endif  // !desktop Linux
 
-bool Window::TakeCycleModeRequest() {
-    bool v = cycleModeRequested_;
-    cycleModeRequested_ = false;
-    return v;
+ModeKey Window::TakeModeKey() {
+    const ModeKey k = modeKey_;
+    modeKey_ = ModeKey::Pass;
+    return k;
 }
 
 bool Window::TakeToggleHudRequest() {

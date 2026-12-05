@@ -254,9 +254,20 @@ void Window::ToggleFullscreen() {
 
 // The player's key bindings, by X11 keysym (shift level 0 on both backends — the
 // same keys as SDL's keycodes on the other desktops).
-void Window::HandleLinuxKey(uint32_t ks, uint32_t mods, bool repeat, bool* quit) {
+void Window::HandleLinuxKey(uint32_t ks, uint32_t keycode, uint32_t mods, bool repeat, bool* quit) {
     const bool ctrl = (mods & DxrModCtrl) != 0;
     const bool shift = (mods & DxrModShift) != 0;
+    // The 2D/3D keys first, and they swallow the key (ModeKeys.h). The digit is the physical
+    // key: xkb keycode = evdev + 8, so KEY_1..KEY_3 (2..4) are 10..12 on both backends.
+    {
+        const int digit = keycode == 10 ? 1 : keycode == 11 ? 2 : keycode == 12 ? 3 : 0;
+        const ModeKey k = ClassifyModeKey(modeChord_, digit, ks == XK_v, ctrl, shift, (mods & DxrModAlt) != 0,
+                                          (mods & DxrModSuper) != 0);
+        if (k != ModeKey::Pass) {
+            if (!repeat) modeKey_ = k;
+            return;
+        }
+    }
     // Convergence nudges and frame steps repeat while held; everything else is one-shot.
     if (arrowsPanView_ && (ks == XK_Left || ks == XK_Right || ks == XK_Up || ks == XK_Down)) {
         viewNudgeX_ += ks == XK_Right ? 1 : ks == XK_Left ? -1 : 0;  // VR viewer (#155)
@@ -280,7 +291,6 @@ void Window::HandleLinuxKey(uint32_t ks, uint32_t mods, bool repeat, bool* quit)
             else if (OpenRequestPending()) escapeRequested_ = true;  // the opened surface's (#276)
             else *quit = true;
             break;
-        case XK_v: cycleModeRequested_ = true; break;
         case XK_Tab: if (shift) toggleHudRequested_ = true; break;
         case XK_0: resetConvergenceRequested_ = true; break;
         case XK_BackSpace: autoConvergeRequested_ = true; break;
@@ -337,7 +347,7 @@ bool Window::PumpEvents() {
             if (eventHook_) eventHook_((void*)&ev);   // feed ImGui first (it may want the input)
             switch (ev.type) {
                 case DxrWindowEvent::Type::KeyDown:
-                    if (!keyboardCaptured_) HandleLinuxKey(ev.keysym, ev.mods, ev.repeat, &quit);
+                    if (!keyboardCaptured_) HandleLinuxKey(ev.keysym, ev.keycode, ev.mods, ev.repeat, &quit);
                     if (!ev.repeat) {  // Wayland: we repeat a held key ourselves
                         heldKeysym_ = ev.keysym;
                         heldMods_ = ev.mods;
@@ -411,7 +421,7 @@ bool Window::PumpEvents() {
     if (heldKeysym_ != 0 && linuxBackend_ == 2 && !keyboardCaptured_) {
         const int64_t now = NowNs();
         if (now >= heldNextNs_) {
-            HandleLinuxKey(heldKeysym_, heldMods_, /*repeat=*/true, &quit);
+            HandleLinuxKey(heldKeysym_, /*keycode=*/0, heldMods_, /*repeat=*/true, &quit);  // a repeat never reaches the 2D/3D keys
             heldNextNs_ = now + kRepeatPeriodNs;
         }
     }

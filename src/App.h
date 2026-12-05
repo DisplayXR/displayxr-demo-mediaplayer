@@ -225,12 +225,20 @@ private:
     // Both edges only QUEUE the request — it is issued from RenderOneFrame, because
     // LoadIdleLogo() runs during Init, before the session is running.
     void RequestFlatModeForIdle();
-    // Mode chip: V / the Mode button cycle the display's rendering mode, and every mode
+    // Mode chip: Ctrl+Shift+3 / the Mode button cycle the display's rendering mode, and every mode
     // change shows a toast naming the new mode (the plug-in's mode name).
     void CycleRenderingMode();
     // The 2D/3D switch (basic player, #252): a 2D file converts to 3D or back; a 3D file
-    // shows flat (the left eye) or back in 3D. V and the switch on the transport.
+    // shows flat (the left eye) or back in 3D. Ctrl+Shift+3 and the switch on the transport.
     void Toggle3D();
+    // Ctrl+Shift+1 / Ctrl+Shift+2: the switch to 3D / to 2D, a no-op (named) when already there.
+    void Set3D(bool on);
+    // Pro's Ctrl+Shift+1 / 2: the display's stereo / flat mode, as the operator's mode choice.
+    void RequestDisplayMode(bool stereo);
+    // A 2D/3D key from the window (platform/ModeKeys.h).
+    void OnModeKey(ModeKey k);
+    // This release only: when a bare V last showed "2D/3D is now Ctrl+Shift+3".
+    std::chrono::steady_clock::time_point lastVHint_{};
     // The panel is in, or about to be in, its flat mode.
     bool PanelHeadingFlat() const;
     void ToastRenderingMode();
@@ -705,7 +713,7 @@ private:
     // modeBeforeIdle_ is what to hand back; idleModeRequested_ is what we asked for,
     // kept so a mode the USER picked while idle is not undone on the way out.
     int32_t pendingModeRequest_ = -1;
-    bool userModeChoice_ = false;  // V / the Mode button was used: Pro's auto-3D stays out
+    bool userModeChoice_ = false;  // the 2D/3D keys / the Mode button: Pro's auto-3D stays out
     // The 2D/3D switch's choice, kept while walking the list (Up / Down, the slideshow) and
     // dropped by any other open (#252): 3D files shown flat, 2D files converted.
     bool walking_ = false;          // NavigateMedia's load in progress
