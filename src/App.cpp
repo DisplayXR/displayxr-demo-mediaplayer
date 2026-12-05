@@ -183,11 +183,8 @@ std::vector<std::pair<std::string, std::string>> ShortcutRows() {
         {"M", "Mute"},
         {"S", "Slideshow on / off"},
         {"", "3D picture"},
-#if MEDIAPLAYER_PRO
-        {"V", "Next display mode"},
-#else
-        {"V", "2D / 3D switch"},
-#endif
+        {"Ctrl+Shift+3", "2D / 3D switch"},
+        {"Ctrl+Shift+2 / 1", "2D / 3D"},
         {"L", "Stereo layout: auto / mono / SBS / TB"},
         {"Shift+L", "Convert a 2D picture to 3D"},
         {"X", "Swap eyes"},
@@ -793,11 +790,10 @@ int App::Run() {
         keepRunning = window_.PumpEvents();
         const auto nowT = std::chrono::steady_clock::now();
         bool activity = window_.TakeMouseActivity();   // any input revives the UI
-#if MEDIAPLAYER_PRO
-        if (window_.TakeCycleModeRequest()) { CycleRenderingMode(); activity = true; }  // 'V'
-#else
-        if (window_.TakeCycleModeRequest()) { Toggle3D(); activity = true; }  // 'V': the 2D/3D switch
-#endif
+        if (const ModeKey mk = window_.TakeModeKey(); mk != ModeKey::None) {  // Ctrl+Shift+3 / 2 / 1
+            OnModeKey(mk);
+            activity = true;
+        }
         if (window_.TakeToggleHudRequest()) {                        // SHIFT+TAB (master)
             showHud_ = !showHud_;
             LOG_INFO("HUD %s", showHud_ ? "on" : "off");
@@ -1909,13 +1905,14 @@ void App::BuildTransportUI() {
             const std::string by = c >= 0 ? " by " + lift_.Candidates()[c].name : std::string();
             uiState_.modeSwitchTooltip = (st == lift::State::Warming ? "Converting to 3D" + by + " (warming up)"
                                                                      : "3D, converted from 2D" + by) +
-                                         "\nV: back to 2D";
+                                         "\nCtrl+Shift+3: back to 2D";
         } else if (mono) {
             uiState_.modeSwitchTooltip = !uiState_.modeSwitchEnabled && !why.empty()
                                              ? why
-                                             : std::string("2D picture\nV: convert to 3D");
+                                             : std::string("2D picture\nCtrl+Shift+3: convert to 3D");
         } else {
-            uiState_.modeSwitchTooltip = uiState_.mode3D ? "3D\nV: show in 2D (left eye)" : "2D, left eye\nV: back to 3D";
+            uiState_.modeSwitchTooltip =
+                uiState_.mode3D ? "3D\nCtrl+Shift+3: show in 2D (left eye)" : "2D, left eye\nCtrl+Shift+3: back to 3D";
         }
 #endif
     }
@@ -2749,14 +2746,14 @@ void App::ApplyLayout(const MediaInfo& info) {
     // make the slideshow look broken. Cleared HERE — at the point a load commits — rather
     // than at LoadMedia entry, so a failed open leaves the still-displayed media's pin on.
     layoutPinned_ = false;
-    // The panel follows the content until the user picks a mode (V, the Mode button,
+    // The panel follows the content until the user picks a mode (Ctrl+Shift+3, the Mode button,
     // Convert to 3D, which all set userModeChoice_; MEDIAPLAYER_START_MODE pins it too):
     // stereo content on a flat panel asks for the first 3D mode. The base player also takes
     // a 2D picture or video to the flat mode: a 2D photo opened from the browser went 3D,
     // because the idle screen's borrow handed the panel's 3D start mode back (#252). Pro does
     // the same until the operator picks a mode: a mono file shown in a 3D mode is the same
     // picture to both eyes through the lens, so it opened looking flat AND soft. Once the
-    // operator has chosen (V, Mode, Convert), Pro is a monitoring station and keeps that mode
+    // operator has chosen (Ctrl+Shift+3/2/1, Mode, Convert), Pro is a monitoring station and keeps that mode
     // for every file, mono or not.
     if (!isLogo_ && !userModeChoice_ && startMode_ < 0) {
         // The mode the panel is in, or is about to be in.
@@ -4328,10 +4325,63 @@ void App::Toggle3D() {
     ShowToast(stickFlat_ ? "2D (left eye)" : "3D");
 }
 
+void App::Set3D(bool on) {
+    if (!hasMedia_ || isLogo_) return;
+    const bool now3D = layout_ == StereoLayout::Mono ? (lift_.On() || convertBound_) : !PanelHeadingFlat();
+    if (now3D == on) {
+        ShowToast(on ? "Already 3D" : "Already 2D");
+        return;
+    }
+    Toggle3D();
+}
+
+void App::RequestDisplayMode(bool stereo) {
+    const int32_t m = stereo ? xr_.FindStereoMode() : xr_.FindFlatMode();
+    if (m < 0) {
+        ShowToast(xr_.HasRenderingModes() ? std::string("Mode: ") + xr_.ActiveModeName() + " (no other mode)"
+                                          : std::string("Display mode switching unavailable"));
+        return;
+    }
+    userModeChoice_ = true;
+    silentModeTarget_ = -1;  // the operator's doing: the mode-changed event names it
+    const int32_t target = pendingModeRequest_ >= 0 ? pendingModeRequest_ : (int32_t)xr_.CurrentModeIndex();
+    if (m == target) {
+        ToastRenderingMode();
+        return;
+    }
+    pendingModeRequest_ = m;
+}
+
+void App::OnModeKey(ModeKey k) {
+    switch (k) {
+#if MEDIAPLAYER_PRO
+        case ModeKey::Toggle: CycleRenderingMode(); break;  // two modes since ADR-065: a toggle
+        case ModeKey::Go2D: RequestDisplayMode(false); break;
+        case ModeKey::Go3D: RequestDisplayMode(true); break;
+#else
+        case ModeKey::Toggle: Toggle3D(); break;
+        case ModeKey::Go2D: Set3D(false); break;
+        case ModeKey::Go3D: Set3D(true); break;
+#endif
+        case ModeKey::VHint: {
+            // This release only (drop with the release after Media Player v1.27 / Pro 0.14):
+            // bare V used to toggle. Say where it went, at most every few seconds.
+            const auto now = std::chrono::steady_clock::now();
+            if (now - lastVHint_ >= std::chrono::seconds(3)) {
+                lastVHint_ = now;
+                ShowToast(std::string("2D/3D is now ") + ModeChordLabel(window_.GetModeChord()));
+                LOG_INFO("Bare V: showed the 2D/3D chord hint");
+            }
+            break;
+        }
+        case ModeKey::None: break;
+    }
+}
+
 void App::ToastRenderingMode() { ShowToast(std::string("Mode: ") + xr_.ActiveModeName()); }
 
 void App::OnRenderingModeChanged() {
-    // Every switch is named - V, the Mode button, the player's own requests (Pro's
+    // Every switch is named - Ctrl+Shift+3/2/1, the Mode button, the player's own requests (Pro's
     // auto-3D, Convert to 3D, the idle screen's hand-back) and changes made outside the
     // app - except the idle screen's flat borrow: that is plumbing for the 2D logo, and
     // naming it would show "Mode: 2D" each time the player goes idle, then the real

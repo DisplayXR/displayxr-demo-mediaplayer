@@ -94,7 +94,7 @@ The pointer never hides over the bar, an open menu, the shortcuts panel or the m
 **One player at a time** (Windows): opening a file while the player runs hands it to that
 player, which comes to the front; `MEDIAPLAYER_MULTI_INSTANCE=1` allows a second copy.
 
-Keys (the in-app **?** panel lists them all): **V** flips the 2D | 3D switch (Pro: cycles the display modes the display offers, each change showing the new mode's name for a couple of seconds, e.g. "Mode: 2D"), **SHIFT+TAB** toggles the HUD, **L** cycles the stereo
+Keys (the in-app **?** panel lists them all): **Ctrl+Shift+3** flips the 2D | 3D switch, **Ctrl+Shift+2** / **Ctrl+Shift+1** go to 2D / 3D (the DisplayXR-wide 2D/3D keys, the same in every DisplayXR app: the physical digit keys, Control on macOS, never Cmd; in Pro they switch the display's flat / stereo mode, each change showing the new mode's name for a couple of seconds, e.g. "Mode: 2D"). **V** no longer switches: for one release a bare V shows "2D/3D is now Ctrl+Shift+3". **SHIFT+TAB** toggles the HUD, **L** cycles the stereo
 layout override (auto / mono / SBS-full / SBS-half / TB-full / TB-half), **Esc** quits (in a slideshow
 started from the media browser, it goes back to the browser). Transport follows the
 editor convention (Resolve, Premiere, Avid, RV): **Space** play/pause, **Left** / **Right**

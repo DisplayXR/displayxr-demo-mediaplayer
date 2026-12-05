@@ -818,6 +818,11 @@ if(MP_BUILD_TESTS)
     endif()
     add_test(NAME recent_list COMMAND recent_list_test)
 
+    # The 2D/3D keys: Ctrl+Shift+3/2/1, the bare-V hint, the legacy "V" chord. Header-only.
+    add_executable(mode_keys_test tests/mode_keys_test.cpp)
+    target_include_directories(mode_keys_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME mode_keys COMMAND mode_keys_test)
+
     # Closing with a file on a stalled network share (#251): a blocked read is cancelled.
     add_executable(join_cancel_io_test tests/join_cancel_io_test.cpp)
     target_include_directories(join_cancel_io_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
