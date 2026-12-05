@@ -790,7 +790,7 @@ int App::Run() {
         keepRunning = window_.PumpEvents();
         const auto nowT = std::chrono::steady_clock::now();
         bool activity = window_.TakeMouseActivity();   // any input revives the UI
-        if (const ModeKey mk = window_.TakeModeKey(); mk != ModeKey::None) {  // Ctrl+Shift+3 / 2 / 1
+        if (const ModeKey mk = window_.TakeModeKey(); mk != ModeKey::Pass) {  // Ctrl+Shift+3 / 2 / 1
             OnModeKey(mk);
             activity = true;
         }
@@ -4374,7 +4374,7 @@ void App::OnModeKey(ModeKey k) {
             }
             break;
         }
-        case ModeKey::None: break;
+        case ModeKey::Pass: break;
     }
 }
 

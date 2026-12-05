@@ -263,7 +263,7 @@ void Window::HandleLinuxKey(uint32_t ks, uint32_t keycode, uint32_t mods, bool r
         const int digit = keycode == 10 ? 1 : keycode == 11 ? 2 : keycode == 12 ? 3 : 0;
         const ModeKey k = ClassifyModeKey(modeChord_, digit, ks == XK_v, ctrl, shift, (mods & DxrModAlt) != 0,
                                           (mods & DxrModSuper) != 0);
-        if (k != ModeKey::None) {
+        if (k != ModeKey::Pass) {
             if (!repeat) modeKey_ = k;
             return;
         }
@@ -421,7 +421,7 @@ bool Window::PumpEvents() {
     if (heldKeysym_ != 0 && linuxBackend_ == 2 && !keyboardCaptured_) {
         const int64_t now = NowNs();
         if (now >= heldNextNs_) {
-            HandleLinuxKey(heldKeysym_, heldMods_, /*repeat=*/true, &quit);
+            HandleLinuxKey(heldKeysym_, /*keycode=*/0, heldMods_, /*repeat=*/true, &quit);  // a repeat never reaches the 2D/3D keys
             heldNextNs_ = now + kRepeatPeriodNs;
         }
     }

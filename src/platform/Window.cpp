@@ -219,7 +219,7 @@ bool Window::PumpEvents() {
                 const ModeKey k = ClassifyModeKey(modeChord_, digit, e.key.key == SDLK_V, (m & SDL_KMOD_CTRL) != 0,
                                                   (m & SDL_KMOD_SHIFT) != 0, (m & SDL_KMOD_ALT) != 0,
                                                   (m & SDL_KMOD_GUI) != 0);
-                if (k != ModeKey::None) {
+                if (k != ModeKey::Pass) {
                     if (!e.key.repeat) modeKey_ = k;
                     continue;
                 }
@@ -305,7 +305,7 @@ void Window::ToggleFullscreen() {
 
 ModeKey Window::TakeModeKey() {
     const ModeKey k = modeKey_;
-    modeKey_ = ModeKey::None;
+    modeKey_ = ModeKey::Pass;
     return k;
 }
 

@@ -34,35 +34,35 @@ void TestChord() {
     CHECK(K(c, 3, false, true, true) == ModeKey::Toggle, "Ctrl+Shift+3 toggles");
     CHECK(K(c, 2, false, true, true) == ModeKey::Go2D, "Ctrl+Shift+2 goes to 2D");
     CHECK(K(c, 1, false, true, true) == ModeKey::Go3D, "Ctrl+Shift+1 goes to 3D");
-    CHECK(K(c, 3, false, true, false) == ModeKey::None, "Ctrl+3 is not the chord");
-    CHECK(K(c, 3, false, false, true) == ModeKey::None, "Shift+3 is not the chord");
-    CHECK(K(c, 3, false, true, true, true) == ModeKey::None, "Ctrl+Alt+Shift+3 is not the chord");
-    CHECK(K(c, 3, false, true, true, false, true) == ModeKey::None, "Cmd held: never (macOS screenshot)");
-    CHECK(K(c, 0, false, true, true) == ModeKey::None, "Ctrl+Shift+other key: none");
+    CHECK(K(c, 3, false, true, false) == ModeKey::Pass, "Ctrl+3 is not the chord");
+    CHECK(K(c, 3, false, false, true) == ModeKey::Pass, "Shift+3 is not the chord");
+    CHECK(K(c, 3, false, true, true, true) == ModeKey::Pass, "Ctrl+Alt+Shift+3 is not the chord");
+    CHECK(K(c, 3, false, true, true, false, true) == ModeKey::Pass, "Cmd held: never (macOS screenshot)");
+    CHECK(K(c, 0, false, true, true) == ModeKey::Pass, "Ctrl+Shift+other key: none");
 }
 
 void TestBareKeysStayFree() {
     const ModeChord c;
     // Pro's bare 1-9 inspection views and the base player's bare 0 are not display-mode keys.
-    for (int d = 1; d <= 3; ++d) CHECK(K(c, d, false, false, false) == ModeKey::None, "bare digit is free");
+    for (int d = 1; d <= 3; ++d) CHECK(K(c, d, false, false, false) == ModeKey::Pass, "bare digit is free");
 }
 
 void TestVHint() {
     ModeChord c;
     CHECK(K(c, 0, true, false, false) == ModeKey::VHint, "bare V shows the hint");
-    CHECK(K(c, 0, true, true, false) == ModeKey::None, "Ctrl+V is paste, not the hint");
-    CHECK(K(c, 0, true, false, true) == ModeKey::None, "Shift+V: no hint");
+    CHECK(K(c, 0, true, true, false) == ModeKey::Pass, "Ctrl+V is paste, not the hint");
+    CHECK(K(c, 0, true, false, true) == ModeKey::Pass, "Shift+V: no hint");
     c.vHint = false;
-    CHECK(K(c, 0, true, false, false) == ModeKey::None, "after the hint release, bare V does nothing");
+    CHECK(K(c, 0, true, false, false) == ModeKey::Pass, "after the hint release, bare V does nothing");
 }
 
 void TestLegacyV() {
     ModeChord c;
     c.legacyV = true;
     CHECK(K(c, 0, true, false, false) == ModeKey::Toggle, "legacy chord: bare V toggles");
-    CHECK(K(c, 3, false, true, true) == ModeKey::None, "legacy chord: Ctrl+Shift+3 is off");
-    CHECK(K(c, 1, false, true, true) == ModeKey::None, "legacy chord: no direct keys");
-    CHECK(K(c, 0, true, true, false) == ModeKey::None, "legacy chord: Ctrl+V stays paste");
+    CHECK(K(c, 3, false, true, true) == ModeKey::Pass, "legacy chord: Ctrl+Shift+3 is off");
+    CHECK(K(c, 1, false, true, true) == ModeKey::Pass, "legacy chord: no direct keys");
+    CHECK(K(c, 0, true, true, false) == ModeKey::Pass, "legacy chord: Ctrl+V stays paste");
     CHECK(std::string(mp::ModeChordLabel(c)) == "V", "legacy label");
     CHECK(std::string(mp::ModeChordLabel(ModeChord{})) == "Ctrl+Shift+3", "default label");
 }

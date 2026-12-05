@@ -21,7 +21,8 @@
 
 namespace mp {
 
-enum class ModeKey { None, Toggle, Go2D, Go3D, VHint };
+// Pass: not a 2D/3D key, it goes on to the other bindings. (Not "None": X11 #defines it.)
+enum class ModeKey { Pass, Toggle, Go2D, Go3D, VHint };
 
 struct ModeChord {
     bool legacyV = false;  // the runtime's chord setting is "V": bare V toggles
@@ -32,19 +33,19 @@ struct ModeChord {
 inline const char* ModeChordLabel(const ModeChord& c) { return c.legacyV ? "V" : "Ctrl+Shift+3"; }
 
 // One key-down. digit: 1, 2 or 3 for that physical top-row key, else 0. isV: the V key.
-// The modifiers as held. Returns what the key means for the display mode; None leaves the
+// The modifiers as held. Returns what the key means for the display mode; Pass leaves the
 // key to the player's other bindings (bare 0 convergence reset, Pro's bare 1-9 views).
 inline ModeKey ClassifyModeKey(const ModeChord& c, int digit, bool isV, bool ctrl, bool shift, bool alt,
                                bool gui) {
     const bool bare = !ctrl && !shift && !alt && !gui;
-    if (c.legacyV) return (isV && bare) ? ModeKey::Toggle : ModeKey::None;
+    if (c.legacyV) return (isV && bare) ? ModeKey::Toggle : ModeKey::Pass;
     if (ctrl && shift && !alt && !gui) {
         if (digit == 3) return ModeKey::Toggle;
         if (digit == 2) return ModeKey::Go2D;
         if (digit == 1) return ModeKey::Go3D;
     }
     if (isV && bare && c.vHint) return ModeKey::VHint;
-    return ModeKey::None;
+    return ModeKey::Pass;
 }
 
 }  // namespace mp

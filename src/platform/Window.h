@@ -124,7 +124,7 @@ public:
     bool PumpEvents();
 
     // The last 2D/3D key since the previous call (platform/ModeKeys.h: Ctrl+Shift+3 / 2 / 1,
-    // or this release's bare-V hint); None if none. Clears the latch on read.
+    // or this release's bare-V hint); Pass if none. Clears the latch on read.
     ModeKey TakeModeKey();
     // The 2D/3D chord in effect (the runtime's setting once XR_DXR_display_info carries it).
     void SetModeChord(const ModeChord& c) { modeChord_ = c; }
@@ -241,7 +241,7 @@ private:
     void HandleLinuxKey(uint32_t keysym, uint32_t keycode, uint32_t mods, bool repeat, bool* quit);
 #endif
     bool osCursorHidden_ = false;   // SetOsCursorHidden(): the depth cursor replaces it
-    ModeKey modeKey_ = ModeKey::None;   // TakeModeKey()
+    ModeKey modeKey_ = ModeKey::Pass;   // TakeModeKey()
     ModeChord modeChord_;
     bool toggleHudRequested_ = false;
     int convergenceSteps_ = 0;
